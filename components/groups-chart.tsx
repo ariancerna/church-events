@@ -1,0 +1,163 @@
+"use client";
+
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { formatCurrency } from "@/lib/format";
+import type { GroupSummary } from "@/lib/types";
+
+// Colores fijos con suficiente contraste en las dos tonalidades.
+const COLORS = {
+  paid: "#10b981",
+  partial: "#f59e0b",
+  unpaid: "#f43f5e",
+  money: "#6366f1",
+};
+
+const AXIS = { fill: "var(--muted)", fontSize: 12 };
+
+/** Barras apiladas: cuántos integrantes pagaron / parcial / no pagaron por grupo. */
+export function GroupsPaymentChart({ groups }: { groups: GroupSummary[] }) {
+  const data = groups.map((g) => ({
+    name: g.name,
+    Pagado: g.stats.paid,
+    Parcial: g.stats.partial,
+    "Sin pagar": g.stats.unpaid,
+  }));
+
+  if (data.length === 0) return null;
+
+  return (
+    <div className="card p-4">
+      <h3 className="mb-4 font-semibold">Integrantes por grupo</h3>
+      <div className="h-72 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 4 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+            <XAxis
+              dataKey="name"
+              tick={AXIS}
+              tickLine={false}
+              axisLine={{ stroke: "var(--line)" }}
+              interval={0}
+              angle={data.length > 4 ? -25 : 0}
+              textAnchor={data.length > 4 ? "end" : "middle"}
+              height={data.length > 4 ? 60 : 30}
+            />
+            <YAxis
+              tick={AXIS}
+              tickLine={false}
+              axisLine={false}
+              allowDecimals={false}
+            />
+            <Tooltip
+              cursor={{ fill: "var(--surface-2)" }}
+              content={<ChartTooltip />}
+            />
+            <Legend wrapperStyle={{ fontSize: 12, color: "var(--muted)" }} />
+            <Bar dataKey="Pagado" stackId="a" fill={COLORS.paid} radius={[0, 0, 0, 0]} />
+            <Bar dataKey="Parcial" stackId="a" fill={COLORS.partial} />
+            <Bar
+              dataKey="Sin pagar"
+              stackId="a"
+              fill={COLORS.unpaid}
+              radius={[4, 4, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/** Barras de dinero recaudado por grupo. */
+export function GroupsMoneyChart({ groups }: { groups: GroupSummary[] }) {
+  const data = groups.map((g) => ({
+    name: g.name,
+    Recaudado: g.stats.collected,
+  }));
+
+  if (data.length === 0) return null;
+
+  return (
+    <div className="card p-4">
+      <h3 className="mb-4 font-semibold">Recaudado por grupo</h3>
+      <div className="h-72 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+            <XAxis
+              dataKey="name"
+              tick={AXIS}
+              tickLine={false}
+              axisLine={{ stroke: "var(--line)" }}
+              interval={0}
+              angle={data.length > 4 ? -25 : 0}
+              textAnchor={data.length > 4 ? "end" : "middle"}
+              height={data.length > 4 ? 60 : 30}
+            />
+            <YAxis
+              tick={AXIS}
+              tickLine={false}
+              axisLine={false}
+              width={70}
+              tickFormatter={(v: number) => `S/ ${v}`}
+            />
+            <Tooltip
+              cursor={{ fill: "var(--surface-2)" }}
+              content={<ChartTooltip money />}
+            />
+            <Bar dataKey="Recaudado" radius={[4, 4, 0, 0]}>
+              {data.map((entry) => (
+                <Cell key={entry.name} fill={COLORS.money} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+type TooltipPayload = { name?: string; value?: number | string; color?: string };
+
+function ChartTooltip({
+  active,
+  payload,
+  label,
+  money = false,
+}: {
+  active?: boolean;
+  payload?: TooltipPayload[];
+  label?: string;
+  money?: boolean;
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm shadow-lg">
+      <p className="mb-1 font-semibold">{label}</p>
+      {payload.map((entry) => (
+        <p key={entry.name} className="flex items-center gap-2 text-muted">
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: entry.color }}
+            aria-hidden="true"
+          />
+          {entry.name}:{" "}
+          <strong className="text-fg tabular-nums">
+            {money ? formatCurrency(Number(entry.value)) : entry.value}
+          </strong>
+        </p>
+      ))}
+    </div>
+  );
+}

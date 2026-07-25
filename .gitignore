@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+build
+.env
+.env.local
+.env*.local
+*.log
+npm-debug.log*
+.DS_Store
+certbot/
+nginx/ssl/
+uploads/
+
+# Guía de despliegue específica de nuestro VPS: se queda en local, no en el repo.
+DEPLOY-WINDOWS-SERVER.md

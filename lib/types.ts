@@ -1,0 +1,86 @@
+import type { PaymentStatus } from "@prisma/client";
+
+// Tipos "planos" (sin Decimal ni Date) para poder pasarlos de un Server
+// Component a un Client Component sin problemas de serialización.
+
+export type MemberDTO = {
+  id: string;
+  name: string;
+  phone: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  paymentStatus: PaymentStatus;
+  amountPaid: number;
+  notes: string | null;
+  checkedIn: boolean;
+  checkedInAt: string | null;
+};
+
+export type GroupSummary = {
+  id: string;
+  name: string;
+  mission: string | null;
+  leaderId: string | null;
+  leaderName: string | null;
+  eventId: string;
+  eventName: string;
+  stats: Stats;
+};
+
+export type GroupDetail = GroupSummary & {
+  feeAmount: number | null;
+  eventDate: string | null;
+  /** Token del link público de subida de fotos de este grupo. */
+  uploadCode: string;
+  members: MemberDTO[];
+  photos: PhotoDTO[];
+};
+
+export type PhotoDTO = {
+  id: string;
+  uploaderName: string | null;
+  createdAt: string;
+};
+
+export type EventSummary = {
+  id: string;
+  name: string;
+  description: string | null;
+  eventType: string | null;
+  date: string | null;
+  feeAmount: number | null;
+  isArchived: boolean;
+  packingList: string[];
+  publicCode: string;
+  groupCount: number;
+  stats: Stats;
+};
+
+export type PollDTO = {
+  id: string;
+  question: string;
+  isActive: boolean;
+  votingCode: string;
+  totalVotes: number;
+  results: { groupId: string; name: string; votes: number; percent: number }[];
+};
+
+export type Stats = {
+  totalMembers: number;
+  paid: number;
+  partial: number;
+  unpaid: number;
+  collected: number;
+  /** Cuántos ya hicieron check-in el día del evento. */
+  checkedIn: number;
+  /** null cuando el evento no tiene `feeAmount` definido. */
+  expected: number | null;
+  /** expected - collected (nunca negativo), o null si no hay `feeAmount`. */
+  pending: number | null;
+};
+
+export type LeaderOption = {
+  id: string;
+  name: string;
+  username: string;
+};

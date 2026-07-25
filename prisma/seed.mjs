@@ -1,0 +1,58 @@
+/**
+ * Crea el primer usuario administrador.
+ *
+ *   npm run db:seed
+ *
+ * Es idempotente: si el usuario ya existe solo actualiza su nombre y su rol,
+ * nunca pisa la contraseña (así puedes correrlo en cada despliegue sin miedo).
+ * Escrito en JavaScript puro a propósito, para que corra con `node` tal cual
+ * dentro del contenedor de producción, sin necesitar TypeScript.
+ */
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const name = process.env.SEED_ADMIN_NAME?.trim() || "Administrador";
+  const username = process.env.SEED_ADMIN_USERNAME?.trim().toLowerCase() || "admin";
+  const password = process.env.SEED_ADMIN_PASSWORD;
+
+  if (!password || password.length < 8) {
+    throw new Error(
+      "Falta SEED_ADMIN_PASSWORD en el archivo .env (mínimo 8 caracteres).",
+    );
+  }
+
+  const existing = await prisma.user.findUnique({ where: { username } });
+
+  if (existing) {
+    await prisma.user.update({
+      where: { username },
+      data: { name, role: "ADMIN", active: true },
+    });
+    console.log(`✔ El usuario "${username}" ya existía. Contraseña sin cambios.`);
+    return;
+  }
+
+  await prisma.user.create({
+    data: {
+      name,
+      username,
+      password: await bcrypt.hash(password, 12),
+      role: "ADMIN",
+    },
+  });
+
+  console.log(`✔ Administrador creado.`);
+  console.log(`  Usuario:    ${username}`);
+  console.log(`  Contraseña: la que pusiste en SEED_ADMIN_PASSWORD`);
+  console.log(`  Cámbiala desde la app apenas entres.`);
+}
+
+main()
+  .catch((error) => {
+    console.error("✖ Error al crear el administrador:", error.message);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

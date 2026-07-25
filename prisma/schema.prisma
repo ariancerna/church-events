@@ -1,0 +1,162 @@
+// Schema de la app de inscripciones de la iglesia.
+// Jerarquía: Evento -> Grupos -> Integrantes.
+// Cada grupo tiene un líder (User con rol LEADER) y una misión asignada al grupo completo.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PASTOR
+  LEADER
+}
+
+enum PaymentStatus {
+  PAID // pago completo
+  PARTIAL // pago parcial
+  UNPAID // no pagó
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  username  String   @unique
+  password  String // hash bcrypt, nunca texto plano
+  role      Role     @default(LEADER)
+  active    Boolean  @default(true)
+  groups    Group[]  @relation("LeaderGroups")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  name        String // ej: "Campamento Boy Scout"
+  description String?
+  // Tipo libre: "Campamento", "Retiro", "Grupo pequeño", "Colecta"…
+  // Solo sirve para organizar y filtrar; no limita ninguna funcionalidad.
+  eventType   String?
+  date        DateTime?
+  // Costo esperado por persona. Opcional: si es null no se calcula "monto esperado".
+  feeAmount   Decimal?  @db.Decimal(10, 2)
+  // Los eventos archivados no se borran: solo salen del listado principal.
+  isArchived  Boolean   @default(false)
+  // Lista de "qué llevar", visible en la página pública del evento.
+  packingList String[]  @default([])
+  // Token largo y aleatorio para /evento/[publicCode]. Se genera en lib/tokens.ts.
+  publicCode  String    @unique
+  groups      Group[]
+  polls       Poll[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isArchived])
+}
+
+model Group {
+  id        String   @id @default(cuid())
+  name      String // ej: "Grupo Águilas"
+  // Misión asignada al grupo completo para el evento
+  // (ej: "Encender la fogata", "Primeros auxilios").
+  mission   String?
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId   String
+  leader    User?    @relation("LeaderGroups", fields: [leaderId], references: [id], onDelete: SetNull)
+  leaderId  String?
+  members   Member[]
+  photos    Photo[]
+  // Token largo y aleatorio para /galeria/[uploadCode]: es la única barrera
+  // de la página pública de subida de fotos, así que no puede ser adivinable.
+  uploadCode String  @unique
+  votesReceived Vote[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([eventId])
+  @@index([leaderId])
+}
+
+model Member {
+  id      String  @id @default(cuid())
+  name    String
+  phone   String?
+  // Contacto de emergencia (importante en campamentos)
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId String
+
+  paymentStatus PaymentStatus @default(UNPAID)
+  amountPaid    Decimal       @default(0) @db.Decimal(10, 2)
+  notes         String?
+
+  // Check-in del día del evento. El QR codifica este token.
+  qrToken     String    @unique
+  checkedIn   Boolean   @default(false)
+  checkedInAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([groupId])
+}
+
+/// Encuesta de predicción de un evento ("¿Quién crees que gana el campamento?").
+/// Un evento puede tener varias, cada una con su link y su estado.
+model Poll {
+  id         String   @id @default(cuid())
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId    String
+  question   String
+  // Mientras esté en false no se aceptan votos (aún no abre o ya cerró).
+  isActive   Boolean  @default(false)
+  // Token largo y aleatorio para /votar/[votingCode].
+  votingCode String   @unique
+  votes      Vote[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([eventId])
+}
+
+model Vote {
+  id         String   @id @default(cuid())
+  poll       Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  pollId     String
+  // Grupo por el que se votó. Siempre pertenece al evento de la encuesta.
+  group      Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId    String
+  voterName  String?
+  // Identificador guardado en el navegador de quien vota. Control básico
+  // (no es autenticación): evita el voto repetido desde el mismo dispositivo.
+  voterToken String
+  createdAt  DateTime @default(now())
+
+  @@unique([pollId, voterToken])
+  @@index([pollId])
+  @@index([groupId])
+}
+
+model Photo {
+  id           String   @id @default(cuid())
+  group        Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId      String
+  // Dónde está el archivo: "local" (volumen de la VPS) o "s3" (R2/B2).
+  provider     String
+  // Ruta dentro del volumen o clave dentro del bucket.
+  storageKey   String
+  contentType  String
+  sizeBytes    Int
+  uploaderName String?
+  createdAt    DateTime @default(now())
+
+  @@index([groupId])
+}
