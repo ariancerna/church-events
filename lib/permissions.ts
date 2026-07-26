@@ -45,6 +45,15 @@ export function canCheckInAnyGroup(role: Role): boolean {
   return role === "ADMIN" || role === "PASTOR";
 }
 
+/**
+ * Bitácora de pagos: SOLO el administrador, sin excepción y sin depender de
+ * `PASTOR_CAN_MANAGE`. Es el registro de quién tocó el dinero de la gente; su
+ * valor está en que lo revise una sola persona, no todo el que pueda editar.
+ */
+export function canViewPaymentLog(role: Role): boolean {
+  return role === "ADMIN";
+}
+
 /** Ruta del panel principal según el rol. */
 export function dashboardPath(role: Role): string {
   switch (role) {

@@ -1,4 +1,4 @@
-import type { PaymentStatus } from "@prisma/client";
+import type { PaymentStatus, Role } from "@prisma/client";
 
 // Tipos "planos" (sin Decimal ni Date) para poder pasarlos de un Server
 // Component a un Client Component sin problemas de serialización.
@@ -77,6 +77,23 @@ export type Stats = {
   expected: number | null;
   /** expected - collected (nunca negativo), o null si no hay `feeAmount`. */
   pending: number | null;
+};
+
+/** Una línea de la bitácora de pagos (solo la ve el administrador). */
+export type PaymentLogEntry = {
+  id: string;
+  createdAt: string;
+  action: "UPDATE" | "DELETE";
+  actorName: string;
+  actorUsername: string;
+  actorRole: Role;
+  memberName: string;
+  groupName: string;
+  eventName: string;
+  previousStatus: PaymentStatus | null;
+  newStatus: PaymentStatus | null;
+  previousAmount: number | null;
+  newAmount: number | null;
 };
 
 export type LeaderOption = {

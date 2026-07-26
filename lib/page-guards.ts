@@ -3,7 +3,12 @@ import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 
 import { auth } from "@/auth";
-import { canManage, canViewEverything, dashboardPath } from "@/lib/permissions";
+import {
+  canManage,
+  canViewEverything,
+  canViewPaymentLog,
+  dashboardPath,
+} from "@/lib/permissions";
 
 export type PageUser = { id: string; name: string; username: string; role: Role };
 
@@ -33,6 +38,17 @@ export async function requirePageManager(): Promise<PageUser> {
 export async function requirePageGlobalViewer(): Promise<PageUser> {
   const user = await getPageUser();
   if (!canViewEverything(user.role)) redirect(dashboardPath(user.role));
+  return user;
+}
+
+/**
+ * Bitácora de pagos. El middleware deja pasar a /admin a todo el que pueda
+ * gestionar, que hoy es solo el admin; esta comprobación es la que garantiza
+ * que siga siendo así aunque algún día se active `PASTOR_CAN_MANAGE`.
+ */
+export async function requirePagePaymentLogViewer(): Promise<PageUser> {
+  const user = await getPageUser();
+  if (!canViewPaymentLog(user.role)) redirect(dashboardPath(user.role));
   return user;
 }
 

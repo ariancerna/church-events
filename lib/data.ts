@@ -8,6 +8,7 @@ import type {
   GroupSummary,
   LeaderOption,
   MemberDTO,
+  PaymentLogEntry,
   PhotoDTO,
   PollDTO,
 } from "@/lib/types";
@@ -482,4 +483,68 @@ export async function getUsers() {
     active: u.active,
     groupCount: u._count.groups,
   }));
+}
+
+// --- Bitácora de pagos ------------------------------------------------------
+
+export const PAYMENT_LOG_PAGE_SIZE = 50;
+
+/**
+ * Lee la bitácora de pagos, de lo más reciente a lo más antiguo.
+ *
+ * Quien llama TIENE que haber comprobado antes que el usuario es admin
+ * (`requirePagePaymentLogViewer`): esta función no valida permisos.
+ */
+export async function getPaymentLog({
+  eventId,
+  page = 1,
+}: {
+  eventId?: string;
+  page?: number;
+} = {}): Promise<{ entries: PaymentLogEntry[]; total: number; page: number }> {
+  const current = Math.max(1, Math.floor(page));
+  const where = eventId ? { eventId } : {};
+
+  const [rows, total] = await Promise.all([
+    prisma.paymentLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (current - 1) * PAYMENT_LOG_PAGE_SIZE,
+      take: PAYMENT_LOG_PAGE_SIZE,
+    }),
+    prisma.paymentLog.count({ where }),
+  ]);
+
+  return {
+    total,
+    page: current,
+    entries: rows.map((r) => ({
+      id: r.id,
+      createdAt: r.createdAt.toISOString(),
+      action: r.action,
+      actorName: r.actorName,
+      actorUsername: r.actorUsername,
+      actorRole: r.actorRole,
+      memberName: r.memberName,
+      groupName: r.groupName,
+      eventName: r.eventName,
+      previousStatus: r.previousStatus,
+      newStatus: r.newStatus,
+      previousAmount: toNumOrNull(r.previousAmount),
+      newAmount: toNumOrNull(r.newAmount),
+    })),
+  };
+}
+
+/** Eventos que aparecen en la bitácora, para el filtro de la pantalla. */
+export async function getPaymentLogEvents(): Promise<
+  { id: string; name: string }[]
+> {
+  const rows = await prisma.paymentLog.findMany({
+    where: { eventId: { not: null } },
+    distinct: ["eventId"],
+    orderBy: { createdAt: "desc" },
+    select: { eventId: true, eventName: true },
+  });
+  return rows.map((r) => ({ id: r.eventId!, name: r.eventName }));
 }

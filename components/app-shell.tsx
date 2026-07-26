@@ -8,6 +8,7 @@ import {
   ChartColumn,
   LogOut,
   Menu,
+  ScrollText,
   Users,
   UsersRound,
   X,
@@ -22,7 +23,12 @@ import { APP_NAME, CHURCH_NAME } from "@/lib/branding";
  * El icono viaja como texto, no como componente: los layouts son Server
  * Components y no pueden pasar funciones a un Client Component.
  */
-export type NavIcon = "eventos" | "estadisticas" | "usuarios" | "grupos";
+export type NavIcon =
+  | "eventos"
+  | "estadisticas"
+  | "usuarios"
+  | "grupos"
+  | "pagos";
 
 export type NavItem = { href: string; label: string; icon: NavIcon };
 
@@ -31,6 +37,7 @@ const NAV_ICONS = {
   estadisticas: ChartColumn,
   usuarios: Users,
   grupos: UsersRound,
+  pagos: ScrollText,
 } as const;
 
 type Props = {

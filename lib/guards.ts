@@ -10,6 +10,7 @@ import {
   canManagePolls,
   canManageUsers,
   canViewEverything,
+  canViewPaymentLog,
 } from "@/lib/permissions";
 
 export { HttpError };
@@ -42,6 +43,15 @@ export async function requireUserManager(): Promise<SessionUser> {
   const user = await requireUser();
   if (!canManageUsers(user.role)) {
     throw new HttpError(403, "No tienes permiso para gestionar usuarios.");
+  }
+  return user;
+}
+
+/** Puede leer la bitácora de pagos (solo el administrador). */
+export async function requirePaymentLogViewer(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!canViewPaymentLog(user.role)) {
+    throw new HttpError(403, "Solo el administrador puede ver el registro de pagos.");
   }
   return user;
 }

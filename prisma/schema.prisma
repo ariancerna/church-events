@@ -24,15 +24,16 @@ enum PaymentStatus {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  username  String   @unique
-  password  String // hash bcrypt, nunca texto plano
-  role      Role     @default(LEADER)
-  active    Boolean  @default(true)
-  groups    Group[]  @relation("LeaderGroups")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String       @id @default(cuid())
+  name        String
+  username    String       @unique
+  password    String // hash bcrypt, nunca texto plano
+  role        Role         @default(LEADER)
+  active      Boolean      @default(true)
+  groups      Group[]      @relation("LeaderGroups")
+  paymentLogs PaymentLog[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([role])
 }
@@ -62,37 +63,37 @@ model Event {
 }
 
 model Group {
-  id        String   @id @default(cuid())
-  name      String // ej: "Grupo Águilas"
+  id            String   @id @default(cuid())
+  name          String // ej: "Grupo Águilas"
   // Misión asignada al grupo completo para el evento
   // (ej: "Encender la fogata", "Primeros auxilios").
-  mission   String?
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  eventId   String
-  leader    User?    @relation("LeaderGroups", fields: [leaderId], references: [id], onDelete: SetNull)
-  leaderId  String?
-  members   Member[]
-  photos    Photo[]
+  mission       String?
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId       String
+  leader        User?    @relation("LeaderGroups", fields: [leaderId], references: [id], onDelete: SetNull)
+  leaderId      String?
+  members       Member[]
+  photos        Photo[]
   // Token largo y aleatorio para /galeria/[uploadCode]: es la única barrera
   // de la página pública de subida de fotos, así que no puede ser adivinable.
-  uploadCode String  @unique
+  uploadCode    String   @unique
   votesReceived Vote[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([eventId])
   @@index([leaderId])
 }
 
 model Member {
-  id      String  @id @default(cuid())
-  name    String
-  phone   String?
+  id                    String  @id @default(cuid())
+  name                  String
+  phone                 String?
   // Contacto de emergencia (importante en campamentos)
   emergencyContactName  String?
   emergencyContactPhone String?
-  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  groupId String
+  group                 Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  groupId               String
 
   paymentStatus PaymentStatus @default(UNPAID)
   amountPaid    Decimal       @default(0) @db.Decimal(10, 2)
@@ -103,10 +104,59 @@ model Member {
   checkedIn   Boolean   @default(false)
   checkedInAt DateTime?
 
+  paymentLogs PaymentLog[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([groupId])
+}
+
+/// Qué originó la línea de la bitácora de pagos.
+enum PaymentLogAction {
+  UPDATE // se cambió el monto o el estado de pago
+  DELETE // se eliminó al integrante (su dinero desaparece del conteo)
+}
+
+/// Bitácora de todo movimiento de dinero: quién lo cambió, de cuánto a cuánto
+/// y en qué momento. Es solo de escritura desde la app —nada la edita ni la
+/// borra— y únicamente el administrador puede consultarla.
+///
+/// Los nombres se guardan por copia (no solo por relación) para que una línea
+/// vieja se siga leyendo aunque después se borre el integrante, el grupo, el
+/// evento o el usuario que hizo el cambio.
+model PaymentLog {
+  id String @id @default(cuid())
+
+  // Quién hizo el cambio.
+  actor         User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorId       String?
+  actorName     String
+  actorUsername String
+  actorRole     Role
+
+  // Sobre quién.
+  member     Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  memberId   String?
+  memberName String
+  groupId    String?
+  groupName  String
+  eventId    String?
+  eventName  String
+
+  action PaymentLogAction
+
+  previousStatus PaymentStatus?
+  newStatus      PaymentStatus?
+  previousAmount Decimal?       @db.Decimal(10, 2)
+  newAmount      Decimal?       @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([eventId, createdAt])
+  @@index([memberId])
+  @@index([actorId])
 }
 
 /// Encuesta de predicción de un evento ("¿Quién crees que gana el campamento?").
