@@ -57,15 +57,22 @@ export function PhotoGrid({
               className="block w-full overflow-hidden rounded-lg border border-line bg-surface-2"
               aria-label={`Ver foto${photo.uploaderName ? ` de ${photo.uploaderName}` : ""}`}
             >
+              {/*
+                La cuadrícula pide la miniatura (~50 KB), no el original
+                (2-4 MB): con 150 fotos es la diferencia entre unos megas y
+                medio giga para quien abre el enlace con datos móviles. El
+                original solo se descarga al ampliar una foto concreta.
+              */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`/api/fotos/${photo.id}`}
+                src={`/api/fotos/${photo.id}?size=thumb`}
                 alt={
                   photo.uploaderName
                     ? `Foto subida por ${photo.uploaderName}`
                     : "Foto del grupo"
                 }
                 loading="lazy"
+                decoding="async"
                 className="aspect-square w-full object-cover transition group-hover:scale-105"
               />
             </button>

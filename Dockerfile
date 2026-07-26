@@ -61,6 +61,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 # El motor de consultas de Prisma, por si el rastreo de Next no lo incluyó.
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 
+# sharp genera las miniaturas de la galería. Es un módulo nativo y Next lo trata
+# como paquete externo, así que tiene que existir en node_modules al arrancar:
+# se copia a mano por la misma razón que el motor de Prisma. @img/* son los
+# binarios precompilados (en esta imagen, los de linux-musl).
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/sharp ./node_modules/sharp
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@img ./node_modules/@img
+
 # Carpeta de las fotos cuando no se usa un bucket S3. docker-compose monta aquí
 # un volumen para que sobrevivan a los despliegues.
 RUN mkdir -p /app/uploads && chown -R nextjs:nodejs /app/uploads

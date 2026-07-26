@@ -153,6 +153,12 @@ model Photo {
   provider     String
   // Ruta dentro del volumen o clave dentro del bucket.
   storageKey   String
+  // Miniatura WEBP (~480px) que se sirve en la cuadrícula de la galería.
+  // Null en las fotos subidas antes de que existieran las miniaturas: la
+  // primera petición con ?size=thumb la genera y rellena este campo. Se queda
+  // en null para siempre en los formatos que sharp no sabe redimensionar
+  // (HEIC), y en ese caso la cuadrícula muestra la imagen completa.
+  thumbKey     String?
   contentType  String
   sizeBytes    Int
   uploaderName String?

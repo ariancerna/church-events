@@ -58,6 +58,7 @@ export async function POST(request: Request, { params }: Params) {
         groupId: group.id,
         provider: stored.provider,
         storageKey: stored.storageKey,
+        thumbKey: stored.thumbKey,
         contentType: stored.contentType,
         sizeBytes: stored.sizeBytes,
         uploaderName: uploaderName ?? null,
