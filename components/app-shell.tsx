@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { CrownMark } from "@/components/logo";
+import { InstallButton } from "@/components/pwa";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { signOutAction } from "@/app/actions/auth";
 import { APP_NAME, CHURCH_NAME } from "@/lib/branding";
@@ -91,6 +92,8 @@ export function AppShell({ user, home, nav, children }: Props) {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            {/* Solo aparece si el dispositivo puede instalarla y aún no lo está. */}
+            <InstallButton />
             <ThemeToggle />
 
             <div className="hidden items-center gap-2 md:flex">
