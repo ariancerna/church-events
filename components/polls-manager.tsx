@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Play, Plus, Square, Trash2, Trophy } from "lucide-react";
+import {
+  MonitorPlay,
+  Pencil,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+  Trophy,
+} from "lucide-react";
 
 import { api } from "@/lib/api-client";
 import { FormError, Modal } from "@/components/modal";
@@ -157,6 +165,17 @@ function PollCard({
           message={`${poll.question} — ${eventName}. ¡Vota aquí!`}
         />
       </div>
+
+      {/* Pantalla para el proyector: QR gigante + marcador en vivo. */}
+      <a
+        href={`/votar/${poll.votingCode}/proyectar`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="btn-secondary btn-sm mt-3 w-full"
+      >
+        <MonitorPlay className="h-4 w-4" aria-hidden="true" />
+        Proyectar (QR grande + resultados en vivo)
+      </a>
 
       {error ? (
         <p className="mt-3 text-sm font-medium text-rose-600 dark:text-rose-400">
