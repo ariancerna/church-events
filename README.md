@@ -37,15 +37,18 @@ names. Keep a transparent background and ~720px width for the full logo.
 
 1. [What it does](#what-it-does)
 2. [Roles and permissions](#roles-and-permissions)
-3. [Public links](#public-links)
-4. [Tech stack](#tech-stack)
-5. [Running it locally](#running-it-locally)
-6. [Where photos are stored](#where-photos-are-stored)
-7. [Deploying to a VPS](#deploying-to-a-vps)
-8. [SSL with Certbot](#ssl-with-certbot)
-9. [Day-to-day tasks](#day-to-day-tasks)
-10. [Project structure](#project-structure)
-11. [Security notes](#security-notes)
+3. [Payment audit log](#payment-audit-log)
+4. [Installing it as an app](#installing-it-as-an-app)
+5. [Public links](#public-links)
+6. [Tech stack](#tech-stack)
+7. [Running it locally](#running-it-locally)
+8. [Tests](#tests)
+9. [Where photos are stored](#where-photos-are-stored)
+10. [Deploying to a VPS](#deploying-to-a-vps)
+11. [SSL with Certbot](#ssl-with-certbot)
+12. [Day-to-day tasks](#day-to-day-tasks)
+13. [Project structure](#project-structure)
+14. [Security notes](#security-notes)
 
 ---
 
@@ -77,6 +80,17 @@ Data stored per member: name, phone, emergency contact (name + phone), payment
 status, amount paid, notes and check-in.
 The **mission belongs to the whole group**, not to each person.
 
+Two things happen quietly in the background:
+
+- **Duplicate warning.** Adding someone whose name already exists anywhere in
+  the event stops with a question — "«Juan Pérez» is already registered in the
+  Wolves group, add anyway?" — instead of silently inflating the head count and
+  the expected total. Names are compared ignoring case, accents and punctuation,
+  so "José-Luis" and "jose luis" match. Two people really can share a name, so
+  it is a confirmation, never a block. See [`lib/duplicates.ts`](lib/duplicates.ts).
+- **Payment audit log.** Every change of money is recorded. See
+  [Payment audit log](#payment-audit-log).
+
 Currency: **Peruvian soles (PEN)**, formatted as `S/ 1,500.00`.
 To change it, edit [`lib/format.ts`](lib/format.ts).
 
@@ -86,7 +100,7 @@ To change it, edit [`lib/format.ts`](lib/format.ts).
 
 | Role | What they can do |
 |---|---|
-| **Admin** | Everything: events, groups, users, members, payments, photos, polls, check-in, export |
+| **Admin** | Everything: events, groups, users, members, payments, photos, polls, check-in, export, plus the only access to the [payment audit log](#payment-audit-log) |
 | **Pastor** | Sees everything (events, groups, members, statistics, photos) and can export. **Cannot modify** payments, members, groups, users or photos. **Two exceptions:** they *can* manage **polls** and *can* mark **check-in** |
 | **Leader** | Only their own group(s): add and edit members, record payments, edit their group's mission, delete photos, scan QR codes and export **their** group |
 
@@ -105,6 +119,82 @@ export const PASTOR_CAN_MANAGE = false; // true = pastor gets the same permissio
 
 Flipping it adjusts the middleware, every API endpoint and the UI at once.
 Nothing else needs to change.
+
+**One thing it does not affect:** the payment audit log stays admin-only either
+way. `canViewPaymentLog` checks the role directly and ignores the constant,
+because the point of that screen is that a single person reviews it.
+
+---
+
+## Payment audit log
+
+**`/admin/pagos` — admin only.**
+
+The app handles other people's money. Without a record, if an amount doesn't add
+up there is no way to tell who marked whom as paid, or when. So every change of
+money writes one line:
+
+- **Who** made it (name, username and role, copied at that moment)
+- **Who** it was about (member, group, event)
+- **From what to what** (previous and new amount and status)
+- **When**
+
+Two rules make it trustworthy:
+
+1. **The change and its log entry are written in the same transaction**
+   ([`app/api/members/[id]/route.ts`](app/api/members/[id]/route.ts)). Either
+   both are saved or neither is — a payment can never be modified without a
+   trace.
+2. **Names are stored by copy, not just by reference.** Deleting the member, the
+   group, the event or the user who made the change leaves the line readable.
+
+Deleting a member is always logged too: removing someone who had already paid
+takes their money out of every total, which is exactly the move an audit would
+want to see.
+
+Editing a phone number or fixing a spelling does **not** write a line, and
+neither does resaving the same amount (`80` and `80.00` count as equal), so the
+log stays readable. Nothing in the interface can edit or delete these lines.
+
+---
+
+## Installing it as an app
+
+The site is a **PWA**: it installs onto a phone's home screen and opens
+full-screen, with its own icon and no browser address bar. Leaders on camp day
+open it like any other app.
+
+Nothing to publish and no app store involved — it's the same website.
+
+| Device | How |
+|---|---|
+| **Android** (Samsung, Xiaomi…) | An **Install app** button appears in the header. Chrome and Samsung Internet also offer it from their menu |
+| **iPhone / iPad** | Safari has no automatic button, so the same header button opens step-by-step instructions: **Share → Add to Home Screen → Add**. It must be Safari — a link opened inside WhatsApp won't do |
+
+The button hides itself once the app is installed, and on desktop browsers that
+don't offer installation.
+
+**It only works over HTTPS.** Browsers refuse to install a PWA served over plain
+HTTP, so this comes alive after the [Certbot step](#ssl-with-certbot). Testing
+over a LAN IP, the site works normally but can't be installed.
+
+### What's involved
+
+| File | Role |
+|---|---|
+| [`app/manifest.ts`](app/manifest.ts) | Name, colors and icons of the installed app. Reads from [`lib/branding.ts`](lib/branding.ts), so renaming the church renames the app |
+| [`public/sw.js`](public/sw.js) | Service worker. Android **requires** one to offer installation |
+| [`public/offline.html`](public/offline.html) | Shown when the phone loses signal — a camp regular |
+| [`public/icons/`](public/icons/) | 192px, 512px and a *maskable* one (the crown on brand green, padded so Android's launcher can't crop it) |
+
+The service worker deliberately caches **only** hashed static assets. It never
+caches pages or API responses: a worker that stores logged-in pages ends up
+showing stale — or someone else's — data, and it's miserable to debug. Bump
+`VERSION` in `sw.js` to invalidate everything it holds.
+
+> The icons are generated from `app/icon.png` (256×256), so the 512px one is
+> upscaled and slightly soft. If you still have the original artwork in the
+> `Recursos` folder, regenerate them from that for a crisper result.
 
 ---
 
@@ -143,7 +233,10 @@ another phone. Don't use it for anything where the outcome really matters.
 | QR codes | `qrcode` (generate) + `html5-qrcode` (scan with the camera) |
 | Excel | `exceljs` |
 | Photos | Local disk or any S3-compatible bucket (`@aws-sdk/client-s3`) |
+| Image processing | `sharp` (gallery thumbnails) |
+| Installable | PWA: web manifest + service worker (no libraries) |
 | Theme | next-themes (Light / Dark / System) |
+| Tests | Vitest (`npm test`) — no database or browser required |
 | Deployment | Multi-stage Docker + compose (app + postgres + nginx + certbot) |
 
 **Mobile:** *mobile-first* design — collapsible menu, cards instead of wide
@@ -210,12 +303,60 @@ camera — use the manual button, or test it once deployed with HTTPS.
 | `npm run db:seed` | Create the initial admin user |
 | `npm run db:studio` | Browse the database in your browser |
 | `npm run typecheck` | Run the TypeScript type checker |
+| `npm test` | Run the test suite |
+| `npm run test:watch` | Re-run tests as you edit |
+
+---
+
+## Tests
+
+```bash
+npm test
+```
+
+No database, no browser, no server: the suite runs anywhere in about a second,
+so there is no excuse not to run it before deploying.
+
+| File | What it protects |
+|---|---|
+| [`tests/guards.test.ts`](tests/guards.test.ts) | **The most important one.** That a leader can only ever reach their own group, even calling the API directly with someone else's id. Also that the pastor reads but doesn't write, and that only the admin opens the payment log |
+| [`tests/permissions.test.ts`](tests/permissions.test.ts) | The full role matrix, written out by hand |
+| [`tests/validation.test.ts`](tests/validation.test.ts) | That no absurd amount, empty name, weak password or invalid role reaches the database |
+| [`tests/payment-log.test.ts`](tests/payment-log.test.ts) | That every money change is recorded — and that nothing else is |
+| [`tests/duplicates.test.ts`](tests/duplicates.test.ts) | That "José Pérez" and "jose perez" are detected as the same person, and that genuinely different names are not |
+| [`tests/stats.test.ts`](tests/stats.test.ts) | The collected/expected/pending figures the admin makes decisions with |
+| [`tests/storage.test.ts`](tests/storage.test.ts) | That an executable renamed to `.jpg` is rejected, that a file path can't escape the uploads folder, and that thumbnails really do shrink |
+
+The session and Prisma are simulated with `vi.mock`, which is why no database is
+needed. If you add a permission rule, add its case to `guards.test.ts`: that file
+is the one standing between a leader and someone else's group.
 
 ---
 
 ## Where photos are stored
 
 The app supports **two modes** and picks one based on `.env` alone:
+
+### Thumbnails
+
+Each upload is stored twice: the original, and a **480px WEBP thumbnail** (~50 KB)
+generated with sharp. The gallery grid loads thumbnails; the original is only
+downloaded when someone taps a photo to enlarge it.
+
+This matters more than it sounds. A camp gallery with 150 photos at 3 MB each
+costs a parent opening the link on mobile data around **450 MB**; with
+thumbnails it's under 10 MB.
+
+Two details worth knowing:
+
+- **Photos uploaded before this existed** have no thumbnail. The first request
+  for one generates it, saves it and serves it, so the galleries repair
+  themselves as people browse. Nothing to run by hand.
+- **HEIC (iPhone photos)** can't be resized by the prebuilt sharp binaries, so
+  those keep showing the original. They upload and display fine.
+
+Thumbnails are deleted along with their photo. The size lives in `THUMB_WIDTH`
+in [`lib/storage.ts`](lib/storage.ts).
 
 ### Disk mode (default)
 
@@ -370,6 +511,47 @@ cat backup-2026-01-15.sql | docker compose exec -T postgres psql -U iglesia igle
 > survive `docker compose down`, but **not** `docker compose down -v` (that `-v`
 > deletes the data).
 
+#### Get the backups off the server
+
+A backup sitting on the same disk as the database protects against almost
+nothing. It does not cover the most likely failure: **that disk dying.** Both
+are lost together.
+
+On Windows, [`deploy/windows/backup.ps1`](deploy/windows/backup.ps1) dumps the
+database, zips the photos and then copies both **off the machine**. Two ways,
+pick one:
+
+```powershell
+# Run it from the project folder, wherever that is.
+cd C:\iglesia-app
+
+# A) A folder synced by a cloud client (Google Drive, OneDrive, Dropbox).
+#    Simplest: the script copies there and the client uploads it.
+.\deploy\windows\backup.ps1 -OffsiteDir "C:\Users\iglesia\Mi unidad\respaldos"
+
+# B) rclone, if you'd rather not install the cloud client.
+#    Works with Drive, OneDrive, Dropbox, S3, R2, B2… (`rclone config` first)
+.\deploy\windows\backup.ps1 -RcloneRemote "gdrive:respaldos-iglesia"
+```
+
+The scripts in `deploy/windows/` locate the project from **their own path**, so
+they work whether it lives in `C:\iglesia-app`, on your desktop, or anywhere
+else — no path to pass and nothing to edit. `-AppRoot` is only needed if you
+copy a script out of the project.
+
+Run it daily from Task Scheduler. Details that matter:
+
+- **A failed off-site copy stops the script with an error.** An off-site backup
+  that quietly fails for months is exactly the trap this is meant to avoid.
+- **The copy's size is verified** against the original. A half-written file in a
+  synced folder is a useless backup that looks fine.
+- **Missing off-site config prints a loud warning** instead of finishing with a
+  cheerful "done".
+- Old backups are pruned by `-RetentionDays` (default 30) **on both sides**.
+
+> Whatever you choose, **restore it once** onto a scratch database. An untested
+> backup is a guess.
+
 ### If someone forgets their password
 
 The admin goes to **Users → Edit**, types a new one and hands it over. Passwords
@@ -392,8 +574,10 @@ password, which is why you need a different username).
 
 ```
 app/
+  manifest.ts               PWA manifest (installable app)
   login/                    Sign-in screen
   admin/                    Admin dashboard
+    pagos/                  Payment audit log (admin only)
   pastor/                   Pastor dashboard (same views, read-only)
   lider/                    Leader dashboard (their groups only)
     grupos/[id]/qr/         Printable QR code sheet
@@ -408,15 +592,23 @@ components/
   polls-manager.tsx         Polls: create, open/close, share, results
   photo-uploader.tsx        Public photo upload
   packing-list-editor.tsx   Packing list
+  pwa.tsx                   Service worker + "Install app" button
   app-shell.tsx             Header, navigation and mobile menu
 lib/
   permissions.ts            PASTOR_CAN_MANAGE and role rules
   guards.ts                 Permission checks in the APIs
   page-guards.ts            Permission checks in pages
-  storage.ts                Photos: disk or S3, plus real image validation
+  storage.ts                Photos: disk or S3, thumbnails, real image validation
+  payment-log.ts            Writes the audit trail for every money change
+  duplicates.ts             Name normalization and repeat-member detection
   tokens.ts                 Random tokens for the public links
   rate-limit.ts             Abuse throttling on public pages
   export.ts                 Excel generation
+tests/                      Test suite (npm test) — see above
+public/
+  sw.js                     Service worker (static assets only, never data)
+  offline.html              Shown when there's no signal
+  icons/                    PWA icons (192, 512, maskable)
 prisma/
   schema.prisma             Data model
   migrations/               Migrations (the 2nd backfills tokens without data loss)
@@ -444,7 +636,15 @@ nginx/conf.d/               Reverse proxy configuration
   forged). 10 MB max, with per-IP upload throttling.
 - **File paths** sanitized against `../` traversal when reading and writing
   photos.
+- **Money changes are logged** with the author, the amounts and the timestamp,
+  in the same transaction as the change itself. Only the admin can read the log
+  and nothing in the app can edit or delete it. See
+  [Payment audit log](#payment-audit-log).
 - **One vote per browser** is a playful control, not authentication.
+
+Most of the above is covered by [tests](#tests) — permission isolation, path
+traversal and image validation included — so a future change that breaks one of
+them fails `npm test` instead of failing at the camp.
 - **Postgres exposes no ports** externally in production.
 - **Lockout protections**: nobody can change their own role, deactivate or
   delete themselves, and the app can't be left without an active admin.

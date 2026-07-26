@@ -14,7 +14,10 @@
   dependencias, reconstruye, migra la base de datos y reinicia los servicios.
 
 .PARAMETER AppRoot
-  Carpeta donde está el proyecto. Por defecto C:\iglesia-app.
+  Carpeta donde está el proyecto. Si no se indica, se deduce de la ubicación
+  del propio script (vive en proyecto\deploy\windows\), así que corriéndolo
+  desde el proyecto no hay que pasar ninguna ruta, esté donde esté. Solo hace
+  falta si copiaste el script fuera; en ese caso se asume C:\iglesia-app.
 
 .PARAMETER Seed
   Si se pasa, corre el seed del administrador inicial (usa las variables
@@ -23,18 +26,32 @@
 
 .EXAMPLE
   # Primera vez:
-  .\setup-app.ps1 -Seed
+  .\deploy\windows\setup-app.ps1 -Seed
 
-  # Actualizaciones posteriores (tras un `git pull` o copiar el código nuevo):
-  .\setup-app.ps1
+  # Actualizaciones posteriores (tras un `git pull`):
+  cd C:\iglesia-app
+  .\deploy\windows\setup-app.ps1
 #>
 
 param(
-    [string]$AppRoot = "C:\iglesia-app",
+    [string]$AppRoot = "",
     [switch]$Seed
 )
 
 $ErrorActionPreference = "Stop"
+
+# El script vive en proyecto\deploy\windows\: la carpeta del proyecto es la de
+# dos niveles arriba. Deducirla evita depender de que el VPS use exactamente
+# C:\iglesia-app y de acordarse de pasar -AppRoot.
+if (-not $AppRoot) {
+    $guess = Resolve-Path (Join-Path $PSScriptRoot "..\..") -ErrorAction SilentlyContinue
+    if ($guess -and (Test-Path (Join-Path $guess "package.json"))) {
+        $AppRoot = $guess.Path
+    } else {
+        $AppRoot = "C:\iglesia-app"
+    }
+}
+Write-Host "Proyecto: $AppRoot" -ForegroundColor DarkGray
 
 function Write-Step($text) {
     Write-Host ""

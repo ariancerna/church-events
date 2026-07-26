@@ -38,6 +38,11 @@
   Igual que arriba, pero para Git y Caddy, por si GitHub no es alcanzable
   desde el VPS o la API de GitHub está limitando las peticiones.
 
+.PARAMETER AppRoot
+  Dónde vivirá el proyecto. Este script CREA esa carpeta (aquí la ruta sí
+  decide algo: el código todavía no existe). Por defecto C:\iglesia-app.
+  Los otros scripts no la necesitan: deducen dónde están a partir de sí mismos.
+
 .EXAMPLE
   # Como administrador, en PowerShell:
   .\install-prereqs.ps1 -PostgresPassword "una-clave-larga-y-aleatoria"
@@ -47,7 +52,8 @@ param(
     [string]$PostgresPassword,
     [string]$PostgresInstallerUrl = "https://sbp.enterprisedb.com/getfile.jsp?fileid=1260309", # PostgreSQL 16.x Windows x64, verificado 2026-07
     [string]$GitInstallerUrl,
-    [string]$CaddyZipUrl
+    [string]$CaddyZipUrl,
+    [string]$AppRoot = "C:\iglesia-app"
 )
 
 $ErrorActionPreference = "Stop"
@@ -74,7 +80,6 @@ if (-not (Test-IsAdmin)) {
     exit 1
 }
 
-$AppRoot = "C:\iglesia-app"
 $ToolsRoot = "C:\iglesia-tools"
 $DownloadsDir = "$ToolsRoot\downloads"
 
