@@ -133,6 +133,10 @@ export const memberCreateSchema = z.object({
   phone: optionalText(40),
   emergencyContactName: optionalText(120),
   emergencyContactPhone: optionalText(40),
+  // El servidor avisa si ya hay alguien con ese nombre en el evento y corta la
+  // inscripción con un 409. Quien inscribe confirma y se reintenta con
+  // `force: true`, que salta esa comprobación. Ver `lib/duplicates.ts`.
+  force: z.boolean().optional(),
 });
 
 export const memberUpdateSchema = z.object({

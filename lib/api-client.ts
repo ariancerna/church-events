@@ -1,6 +1,21 @@
 "use client";
 
 /**
+ * Error de una llamada a la API, con el código HTTP a mano. El código importa
+ * cuando la respuesta no es un fallo sino una pregunta: el 409 al agregar un
+ * integrante repetido se muestra como "¿lo agrego igual?", no como error.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
  * Envoltura de fetch para las APIs internas: manda/recibe JSON y convierte
  * los errores del servidor en un Error con el mensaje ya en español.
  */
@@ -19,7 +34,10 @@ export async function api<T = unknown>(
   } & Record<string, unknown>;
 
   if (!response.ok) {
-    throw new Error(data.error ?? "No se pudo completar la operación.");
+    throw new ApiError(
+      response.status,
+      data.error ?? "No se pudo completar la operación.",
+    );
   }
 
   return data as T;

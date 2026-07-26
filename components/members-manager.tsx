@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentStatus } from "@prisma/client";
 import { Check, LoaderCircle, Plus, Trash2, TriangleAlert } from "lucide-react";
 
-import { api } from "@/lib/api-client";
+import { ApiError, api } from "@/lib/api-client";
 import { PAYMENT_LABEL } from "@/lib/format";
 import { FormError, Modal } from "@/components/modal";
 import { EmptyState, MemberPaymentProgress, PaymentChip } from "@/components/ui";
@@ -521,28 +521,49 @@ function AddMemberButton({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Aviso de nombre repetido: guarda lo que se escribió para poder reenviarlo
+  // tal cual si la persona confirma que sí son dos personas distintas.
+  const [duplicate, setDuplicate] = useState<{
+    message: string;
+    body: Record<string, string>;
+  } | null>(null);
 
-  async function onSubmit(formData: FormData) {
+  function close() {
+    setOpen(false);
+    setDuplicate(null);
+    setError(null);
+  }
+
+  async function send(body: Record<string, unknown>) {
     setSaving(true);
     setError(null);
     try {
       const { member } = await api<{ member: MemberDTO }>("/api/members", {
         method: "POST",
-        body: {
-          groupId,
-          name: String(formData.get("name") ?? ""),
-          phone: String(formData.get("phone") ?? ""),
-          emergencyContactName: String(formData.get("emergencyContactName") ?? ""),
-          emergencyContactPhone: String(formData.get("emergencyContactPhone") ?? ""),
-        },
+        body,
       });
       onCreated(member);
-      setOpen(false);
+      close();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error inesperado.");
+      // 409 = ya hay alguien con ese nombre. No es un error: es una pregunta.
+      if (e instanceof ApiError && e.status === 409) {
+        setDuplicate({ message: e.message, body: body as Record<string, string> });
+      } else {
+        setError(e instanceof Error ? e.message : "Error inesperado.");
+      }
     } finally {
       setSaving(false);
     }
+  }
+
+  async function onSubmit(formData: FormData) {
+    await send({
+      groupId,
+      name: String(formData.get("name") ?? ""),
+      phone: String(formData.get("phone") ?? ""),
+      emergencyContactName: String(formData.get("emergencyContactName") ?? ""),
+      emergencyContactPhone: String(formData.get("emergencyContactPhone") ?? ""),
+    });
   }
 
   return (
@@ -552,8 +573,36 @@ function AddMemberButton({
         Agregar integrante
       </button>
 
-      {open ? (
-        <Modal title="Agregar integrante" onClose={() => setOpen(false)}>
+      {open && duplicate ? (
+        <Modal title="¿Es la misma persona?" onClose={close}>
+          <div className="space-y-4">
+            <p className="flex gap-3 text-sm">
+              <TriangleAlert
+                className="mt-0.5 h-5 w-5 shrink-0 text-amber-500"
+                aria-hidden="true"
+              />
+              <span>{duplicate.message}</span>
+            </p>
+
+            <FormError message={error} />
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" className="btn-secondary" onClick={close}>
+                No agregar
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={saving}
+                onClick={() => void send({ ...duplicate.body, force: true })}
+              >
+                {saving ? "Agregando…" : "Sí, agregar igual"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : open ? (
+        <Modal title="Agregar integrante" onClose={close}>
           <form action={onSubmit} className="space-y-4">
             <div>
               <label className="label" htmlFor="member-name">
@@ -617,11 +666,7 @@ function AddMemberButton({
             <FormError message={error} />
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setOpen(false)}
-              >
+              <button type="button" className="btn-secondary" onClick={close}>
                 Cancelar
               </button>
               <button type="submit" className="btn-primary" disabled={saving}>
