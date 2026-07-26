@@ -69,21 +69,53 @@ if (-not (Test-Path $nssm)) {
 
 Set-Location $AppRoot
 
+<#
+  Aborta si un comando externo falla.
+
+  Hace falta explícitamente: $ErrorActionPreference NO detiene el script
+  cuando un .exe o un .cmd (npm, prisma) devuelve un código distinto de cero.
+  Sin esto, un build fallido pasaba desapercibido y el servicio se reiniciaba
+  con el código viejo — parecía que el despliegue había funcionado.
+#>
+function Invoke-Step {
+    param([Parameter(Mandatory)][string]$Titulo, [Parameter(Mandatory)][scriptblock]$Comando)
+    Write-Step $Titulo
+    & $Comando
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ""
+        Write-Host "FALLO: '$Titulo' terminó con código $LASTEXITCODE." -ForegroundColor Red
+        Write-Host "El despliegue se detiene aquí. La app sigue corriendo la versión anterior." -ForegroundColor Red
+        exit 1
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Detener la app ANTES de construir.
+#
+# Si el servicio sigue corriendo, tiene bloqueado query_engine-windows.dll.node
+# y "prisma generate" falla con EPERM al intentar reemplazarlo.
+# ---------------------------------------------------------------------------
+$appServiceExists = Get-Service -Name "IglesiaApp" -ErrorAction SilentlyContinue
+if ($appServiceExists -and $appServiceExists.Status -ne "Stopped") {
+    Write-Step "Deteniendo IglesiaApp para poder reconstruir"
+    & $nssm stop IglesiaApp confirm | Out-Null
+    # Dar tiempo a que Windows libere el archivo del motor de Prisma.
+    for ($i = 0; $i -lt 15; $i++) {
+        Start-Sleep -Milliseconds 500
+        if ((Get-Service IglesiaApp).Status -eq "Stopped") { break }
+    }
+    Write-Host "  Detenido." -ForegroundColor DarkGray
+}
+
 # ---------------------------------------------------------------------------
 # Dependencias, build y migraciones
 # ---------------------------------------------------------------------------
-Write-Step "Instalando dependencias (npm install)"
-npm install
-
-Write-Step "Construyendo la app (npm run build)"
-npm run build
-
-Write-Step "Aplicando migraciones de la base de datos"
-npm run db:deploy
+Invoke-Step "Instalando dependencias (npm install)" { npm install }
+Invoke-Step "Construyendo la app (npm run build)" { npm run build }
+Invoke-Step "Aplicando migraciones de la base de datos" { npm run db:deploy }
 
 if ($Seed) {
-    Write-Step "Creando/verificando el administrador inicial"
-    npm run db:seed
+    Invoke-Step "Creando/verificando el administrador inicial" { npm run db:seed }
 }
 
 # ---------------------------------------------------------------------------
