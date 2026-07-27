@@ -62,7 +62,16 @@ export type PollDTO = {
   isActive: boolean;
   votingCode: string;
   totalVotes: number;
-  results: { groupId: string; name: string; votes: number; percent: number }[];
+  /** Cuántos del total se registraron a mano desde el panel. */
+  manualVotes: number;
+  results: {
+    groupId: string;
+    name: string;
+    votes: number;
+    percent: number;
+    /** Parte de `votes` que se registró a mano. Solo se ve en el panel. */
+    manualVotes: number;
+  }[];
 };
 
 export type Stats = {

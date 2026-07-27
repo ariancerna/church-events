@@ -5,6 +5,7 @@ import {
   checkInSchema,
   eventCreateSchema,
   groupCreateSchema,
+  manualVoteSchema,
   memberCreateSchema,
   memberUpdateSchema,
   packingListSchema,
@@ -168,6 +169,26 @@ describe("encuestas y votos", () => {
     expect(
       voteSchema.safeParse({ groupId: "g1", voterToken: "token-de-navegador-largo" }).success,
     ).toBe(true);
+  });
+
+  it("los votos a mano suman y restan de uno en uno o de golpe", () => {
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: 1 }).success).toBe(true);
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: -1 }).success).toBe(true);
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: 25 }).success).toBe(true);
+  });
+
+  it("un delta de 0 no es una operación válida", () => {
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: 0 }).success).toBe(false);
+  });
+
+  it("los votos a mano no admiten decimales ni cifras disparatadas", () => {
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: 1.5 }).success).toBe(false);
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: 51 }).success).toBe(false);
+    expect(manualVoteSchema.safeParse({ groupId: "g1", delta: -51 }).success).toBe(false);
+  });
+
+  it("los votos a mano exigen grupo", () => {
+    expect(manualVoteSchema.safeParse({ groupId: "", delta: 1 }).success).toBe(false);
   });
 });
 

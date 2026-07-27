@@ -204,20 +204,30 @@ export async function getEventPolls(eventId: string): Promise<PollDTO[]> {
 
   if (polls.length === 0) return [];
 
-  // Un solo conteo para todas las encuestas del evento.
+  // Un solo conteo para todas las encuestas del evento. Se separa por
+  // `isManual` para poder mostrar en el panel cuántos votos se registraron a
+  // mano; el marcador público sigue usando el total.
   const tally = await prisma.vote.groupBy({
-    by: ["pollId", "groupId"],
+    by: ["pollId", "groupId", "isManual"],
     where: { pollId: { in: polls.map((p) => p.id) } },
     _count: { _all: true },
   });
 
   return polls.map((poll) => {
-    const counts = new Map(
-      tally
-        .filter((t) => t.pollId === poll.id)
-        .map((t) => [t.groupId, t._count._all]),
-    );
+    const rows = tally.filter((t) => t.pollId === poll.id);
+    const counts = new Map<string, number>();
+    const manualCounts = new Map<string, number>();
+    for (const row of rows) {
+      counts.set(row.groupId, (counts.get(row.groupId) ?? 0) + row._count._all);
+      if (row.isManual) {
+        manualCounts.set(
+          row.groupId,
+          (manualCounts.get(row.groupId) ?? 0) + row._count._all,
+        );
+      }
+    }
     const totalVotes = [...counts.values()].reduce((a, n) => a + n, 0);
+    const manualVotes = [...manualCounts.values()].reduce((a, n) => a + n, 0);
 
     return {
       id: poll.id,
@@ -225,6 +235,7 @@ export async function getEventPolls(eventId: string): Promise<PollDTO[]> {
       isActive: poll.isActive,
       votingCode: poll.votingCode,
       totalVotes,
+      manualVotes,
       results: groups.map((g) => {
         const votes = counts.get(g.id) ?? 0;
         return {
@@ -232,6 +243,7 @@ export async function getEventPolls(eventId: string): Promise<PollDTO[]> {
           name: g.name,
           votes,
           percent: totalVotes ? Math.round((votes / totalVotes) * 100) : 0,
+          manualVotes: manualCounts.get(g.id) ?? 0,
         };
       }),
     };

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Minus,
   MonitorPlay,
   Pencil,
   Play,
@@ -87,6 +88,7 @@ function PollCard({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [pendingGroup, setPendingGroup] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function toggleActive() {
@@ -105,7 +107,27 @@ function PollCard({
     }
   }
 
+  /** Suma (delta > 0) o quita (delta < 0) votos a mano de un grupo. */
+  async function adjustVotes(groupId: string, delta: number) {
+    setPendingGroup(groupId);
+    setError(null);
+    try {
+      await api(`/api/polls/${poll.id}/manual-votes`, {
+        method: "POST",
+        body: { groupId, delta },
+      });
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo registrar el voto.");
+    } finally {
+      setPendingGroup(null);
+    }
+  }
+
   const ordered = [...poll.results].sort((a, b) => b.votes - a.votes);
+  // Quien gestiona ve la lista aunque esté a cero: es desde donde suma los
+  // votos a mano, así que sin ella no tendría por dónde empezar.
+  const showResults = poll.results.length > 0 && (poll.totalVotes > 0 || canManage);
 
   return (
     <div className="card p-5">
@@ -127,24 +149,54 @@ function PollCard({
         </span>
       </div>
 
-      {poll.results.length > 0 && poll.totalVotes > 0 ? (
+      {showResults ? (
         <ul className="mt-4 space-y-2">
           {ordered.map((r, index) => (
             <li key={r.groupId}>
-              <div className="mb-1 flex justify-between text-sm">
-                <span className="flex items-center gap-1.5">
+              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-1.5">
                   {index === 0 && r.votes > 0 ? (
-                    <Trophy className="h-4 w-4 text-gold" aria-label="En cabeza" />
+                    <Trophy className="h-4 w-4 shrink-0 text-gold" aria-label="En cabeza" />
                   ) : null}
-                  {r.name}
+                  <span className="truncate">{r.name}</span>
                 </span>
-                <span className="tabular-nums text-muted">
-                  {r.votes} · {r.percent}%
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="tabular-nums text-muted">
+                    {r.votes} · {r.percent}%
+                  </span>
+                  {canManage ? (
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="btn-secondary btn-icon-sm"
+                        onClick={() => adjustVotes(r.groupId, -1)}
+                        disabled={pendingGroup !== null || r.manualVotes === 0}
+                        title={
+                          r.manualVotes === 0
+                            ? "Solo se pueden quitar votos registrados a mano"
+                            : `Quitar un voto a mano de ${r.name}`
+                        }
+                        aria-label={`Quitar un voto a mano de ${r.name}`}
+                      >
+                        <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-icon-sm"
+                        onClick={() => adjustVotes(r.groupId, 1)}
+                        disabled={pendingGroup !== null}
+                        title={`Sumar un voto a mano a ${r.name}`}
+                        aria-label={`Sumar un voto a mano a ${r.name}`}
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                  ) : null}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-line">
                 <div
-                  className="h-full rounded-full bg-brand"
+                  className="h-full rounded-full bg-brand transition-[width]"
                   style={{ width: `${r.percent}%` }}
                 />
               </div>
@@ -157,6 +209,14 @@ function PollCard({
           este evento y se actualizan solos.
         </p>
       )}
+
+      {canManage && showResults ? (
+        <p className="mt-2.5 text-xs text-muted">
+          {poll.manualVotes > 0
+            ? `${poll.manualVotes} de los ${poll.totalVotes} votos se registraron a mano.`
+            : "Con + y − registras a mano los votos de quien no puede votar por el enlace."}
+        </p>
+      ) : null}
 
       <div className="mt-4">
         <ShareLink

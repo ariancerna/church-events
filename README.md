@@ -217,6 +217,14 @@ to copy the link and share it over WhatsApp are built into the app.
 basic, playful control — **not authentication**. Anyone can clear it or use
 another phone. Don't use it for anything where the outcome really matters.
 
+**Votes added by hand:** admin and pastor can add votes to a team from the poll
+card with the `+` / `−` buttons, for people who vote by a show of hands or don't
+have a phone. They're stored as real votes so the scoreboard has a single
+source, but flagged `isManual` with the name of whoever added them, and `−` only
+ever deletes those — a vote cast from `/votar/[votingCode]` can't be removed
+this way. The panel shows how many of the total were added by hand; the public
+scoreboard just shows the total.
+
 ---
 
 ## Tech stack
@@ -589,7 +597,7 @@ components/
   views.tsx                 Views shared between admin and pastor
   members-manager.tsx       Members, payments and per-person progress bar
   checkin-panel.tsx         QR scanner, manual button and arrival counter
-  polls-manager.tsx         Polls: create, open/close, share, results
+  polls-manager.tsx         Polls: create, open/close, share, results, manual votes
   photo-uploader.tsx        Public photo upload
   packing-list-editor.tsx   Packing list
   pwa.tsx                   Service worker + "Install app" button

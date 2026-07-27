@@ -139,6 +139,12 @@
     @apply min-h-9 px-3 text-xs;
   }
 
+  /* Botón cuadrado de solo icono, para los que van pegados a un dato (el +/−
+     de los votos). Se queda en 36px: por debajo cuesta acertarle en el móvil. */
+  .btn-icon-sm {
+    @apply min-h-9 w-9 shrink-0 gap-0 px-0;
+  }
+
   .chip {
     @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold
            ring-1 ring-inset;

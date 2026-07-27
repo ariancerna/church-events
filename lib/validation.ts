@@ -97,6 +97,21 @@ export const voteSchema = z.object({
   voterToken: z.string().trim().min(10).max(120),
 });
 
+/**
+ * Votos que el admin o el pastor registra a mano desde el panel (gente que
+ * vota a mano alzada o sin móvil). `delta` positivo suma y negativo quita;
+ * quitar solo afecta a los votos manuales, nunca a los del público.
+ */
+export const manualVoteSchema = z.object({
+  groupId: z.string().min(1, "Elige un grupo."),
+  delta: z
+    .number()
+    .int("Los votos se cuentan de uno en uno.")
+    .min(-50, "Como máximo 50 votos de una vez.")
+    .max(50, "Como máximo 50 votos de una vez.")
+    .refine((n) => n !== 0, "Indica cuántos votos sumar o quitar."),
+});
+
 // --- Check-in ---------------------------------------------------------------
 
 export const checkInSchema = z.object({

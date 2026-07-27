@@ -32,6 +32,7 @@ model User {
   active      Boolean      @default(true)
   groups      Group[]      @relation("LeaderGroups")
   paymentLogs PaymentLog[]
+  manualVotes Vote[]       @relation("ManualVotes")
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -187,12 +188,30 @@ model Vote {
   voterName  String?
   // Identificador guardado en el navegador de quien vota. Control básico
   // (no es autenticación): evita el voto repetido desde el mismo dispositivo.
+  // En los votos registrados a mano no hay navegador: se genera un token
+  // sintético ("manual:…") solo para no chocar con el @@unique de abajo.
   voterToken String
   createdAt  DateTime @default(now())
+
+  // --- Votos registrados a mano desde el panel ---
+  // Para la gente que vota a mano alzada o no trae móvil. Solo el admin y el
+  // pastor pueden sumarlos, y quedan marcados para poder distinguirlos del
+  // voto del público y quitarlos después sin tocar los votos reales.
+  //
+  // `isManual` es un campo propio y no se deduce de `addedById`: ese se pone a
+  // null si se borra el usuario, y la marca tiene que sobrevivir a eso.
+  isManual    Boolean @default(false)
+  addedBy     User?   @relation("ManualVotes", fields: [addedById], references: [id], onDelete: SetNull)
+  addedById   String?
+  // Copia del nombre, igual que en PaymentLog: la línea se sigue leyendo
+  // aunque después se borre el usuario que la registró.
+  addedByName String?
 
   @@unique([pollId, voterToken])
   @@index([pollId])
   @@index([groupId])
+  @@index([pollId, groupId, isManual])
+  @@index([addedById])
 }
 
 model Photo {
