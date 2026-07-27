@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleCheck, Lock, Trophy } from "lucide-react";
 
 import { api } from "@/lib/api-client";
 import type { PollResults } from "@/lib/data";
-
-const REFRESH_MS = 6000;
+import { useLiveResults } from "@/lib/use-live-results";
 
 /** Colores del podio, del oro al bronce. */
 const PODIUM = ["text-gold", "text-slate-400", "text-amber-700"];
@@ -18,7 +17,7 @@ export function VotingBoard({
   votingCode: string;
   initial: PollResults;
 }) {
-  const [results, setResults] = useState<PollResults>(initial);
+  const { results, setResults } = useLiveResults(votingCode, initial);
   const [myGroupId, setMyGroupId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [voterName, setVoterName] = useState("");
@@ -42,21 +41,6 @@ export function VotingBoard({
     setMyGroupId(localStorage.getItem(`iglesia-voto-${votingCode}`));
     setReady(true);
   }, [votingCode]);
-
-  const refresh = useCallback(async () => {
-    try {
-      const fresh = await api<PollResults>(`/api/votar/${votingCode}`);
-      setResults(fresh);
-    } catch {
-      // Un fallo de red puntual no debe romper la página: se reintenta solo.
-    }
-  }, [votingCode]);
-
-  // Marcador en vivo.
-  useEffect(() => {
-    const id = setInterval(refresh, REFRESH_MS);
-    return () => clearInterval(id);
-  }, [refresh]);
 
   async function onVote() {
     if (!selected) {

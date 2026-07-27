@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Expand, Lock, Trophy } from "lucide-react";
 
-import { api } from "@/lib/api-client";
 import type { PollResults } from "@/lib/data";
-
-const REFRESH_MS = 4000;
+import { useLiveResults } from "@/lib/use-live-results";
 
 /** Colores del podio, del oro al bronce. */
 const PODIUM = ["text-gold", "text-slate-400", "text-amber-700"];
@@ -29,22 +27,9 @@ export function PollProjector({
   voteUrl: string;
   initial: PollResults;
 }) {
-  const [results, setResults] = useState<PollResults>(initial);
+  const { results } = useLiveResults(votingCode, initial, { activeMs: 4000 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  const refresh = useCallback(async () => {
-    try {
-      setResults(await api<PollResults>(`/api/votar/${votingCode}`));
-    } catch {
-      // Un fallo puntual de red no debe romper la proyección: se reintenta solo.
-    }
-  }, [votingCode]);
-
-  useEffect(() => {
-    const id = setInterval(refresh, REFRESH_MS);
-    return () => clearInterval(id);
-  }, [refresh]);
 
   useEffect(() => {
     const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
