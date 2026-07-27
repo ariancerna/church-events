@@ -16,6 +16,7 @@ const auth = vi.fn();
 vi.mock("@/auth", () => ({ auth: () => auth() }));
 
 const prisma = {
+  user: { findUnique: vi.fn() },
   poll: { findUnique: vi.fn() },
   group: { findUnique: vi.fn() },
   vote: { findMany: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() },
@@ -50,9 +51,17 @@ function manualVotes(n: number) {
   return Array.from({ length: n }, (_, i) => ({ id: `manual-${i}` }));
 }
 
+/** Los guards releen el rol de la base en cada petición (ver lib/session.ts). */
+const USERS = Object.fromEntries(
+  [ADMIN, PASTOR, LEADER].map((u) => [u.id, { ...u, active: true }]),
+);
+
 beforeEach(() => {
   vi.clearAllMocks();
   auth.mockResolvedValue({ user: ADMIN });
+  prisma.user.findUnique.mockImplementation(
+    ({ where }: { where: { id: string } }) => USERS[where.id] ?? null,
+  );
   prisma.poll.findUnique.mockResolvedValue(POLL);
   prisma.group.findUnique.mockResolvedValue(GROUP);
   prisma.vote.findMany.mockResolvedValue([]);

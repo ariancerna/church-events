@@ -15,11 +15,14 @@ export async function POST(request: Request, { params }: Params) {
   return handleApi(async () => {
     const { uploadCode } = await params;
 
-    // Freno básico contra abuso: 12 fotos por IP cada 5 minutos.
-    enforceRateLimit(`foto:${clientIp(request)}`, {
-      limit: 12,
+    // Freno contra abuso. Va por IP y en un campamento todos comparten el WiFi,
+    // así que el tope tiene que dar para que un grupo entero suba sus fotos a la
+    // vez sin toparse con un 429. Se queda alto pero acotado porque cada archivo
+    // llega hasta 10 MB y el límite real es el disco de la VPS.
+    enforceRateLimit(`foto:${clientIp(request.headers)}`, {
+      limit: 120,
       windowMs: 5 * 60_000,
-      message: "Has subido muchas fotos seguidas. Espera unos minutos.",
+      message: "Se han subido muchas fotos seguidas. Espera unos minutos.",
     });
 
     const group = await prisma.group.findUnique({

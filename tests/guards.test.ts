@@ -15,6 +15,7 @@ const auth = vi.fn();
 vi.mock("@/auth", () => ({ auth: () => auth() }));
 
 const prisma = {
+  user: { findUnique: vi.fn() },
   group: { findUnique: vi.fn() },
   member: { findUnique: vi.fn() },
 };
@@ -47,8 +48,22 @@ const GROUP_A = {
   event: { id: "e-campamento", name: "Campamento" },
 };
 
-function signedInAs(user: typeof LEADER_A | null) {
+/**
+ * Simula la sesión. Prepara dos cosas, porque los guards ya no se fían solo del
+ * token: el JWT que trae el navegador y la fila del usuario en la base, de
+ * donde sale el rol de verdad en cada petición (ver `lib/session.ts`).
+ *
+ * `enLaBase` permite que ambas cosas NO coincidan, que es justo lo que pasa
+ * cuando a alguien lo desactivan o le cambian el rol con la sesión ya abierta.
+ */
+function signedInAs(
+  user: typeof LEADER_A | null,
+  enLaBase: { active?: boolean; role?: Role } | null = {},
+) {
   auth.mockResolvedValue(user ? { user } : null);
+  prisma.user.findUnique.mockResolvedValue(
+    user && enLaBase ? { ...user, active: true, ...enLaBase } : null,
+  );
 }
 
 /** Ejecuta `fn` y devuelve el HttpError que lanzó (falla si no lanza). */
@@ -79,6 +94,40 @@ describe("sesión", () => {
   it("con sesión, devuelve al usuario", async () => {
     signedInAs(LEADER_A);
     await expect(requireUser()).resolves.toMatchObject({ id: LEADER_A.id });
+  });
+
+  /**
+   * El token dura siete días y nadie lo refresca. Si los guards se fiaran de
+   * él, "Desactivar" no echaría a nadie hasta la semana siguiente.
+   */
+  it("a un usuario desactivado ya no le vale su token", async () => {
+    signedInAs(ADMIN, { active: false });
+    const error = await catchHttpError(() => requireUser());
+    expect(error.status).toBe(401);
+  });
+
+  it("a un usuario borrado tampoco", async () => {
+    signedInAs(ADMIN, null);
+    const error = await catchHttpError(() => requireUser());
+    expect(error.status).toBe(401);
+  });
+
+  it("el rol sale de la base, no del token", async () => {
+    // El token dice ADMIN porque así era al iniciar sesión; desde entonces le
+    // bajaron el rol. Manda la base.
+    signedInAs(ADMIN, { role: "LEADER" });
+    await expect(requireUser()).resolves.toMatchObject({ role: "LEADER" });
+  });
+
+  it("quien fue admin y ya no lo es pierde el acceso de admin", async () => {
+    signedInAs(ADMIN, { role: "LEADER" });
+    const error = await catchHttpError(() => requireManager());
+    expect(error.status).toBe(403);
+  });
+
+  it("y al revés: a quien acaban de ascender le vale ya", async () => {
+    signedInAs(LEADER_A, { role: "ADMIN" });
+    await expect(requireManager()).resolves.toMatchObject({ role: "ADMIN" });
   });
 });
 

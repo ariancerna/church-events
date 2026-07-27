@@ -637,11 +637,25 @@ nginx/conf.d/               Reverse proxy configuration
   page — the same applies to scanning someone else's QR code or exporting.
 - **Middleware** filters `/admin`, `/pastor` and `/lider` by role before
   rendering. It's the first barrier, not the only one.
+- **Deactivating a user takes effect on their next request.** The session is a
+  7-day JWT, so the role inside it goes stale the moment you change it. Every
+  guard re-reads the user from the database instead of trusting the token
+  ([`lib/session.ts`](lib/session.ts)) — otherwise "Deactivate" wouldn't lock
+  anyone out until their token expired, up to a week later. The middleware
+  can't do this check (it runs on the edge runtime, no database), which is
+  exactly why the guards behind it are the ones that count.
+- **Login is throttled** per IP + username, so hammering one account doesn't
+  lock out everyone else sharing the church WiFi.
 - **Public links** use 32-character cryptographically random tokens, not
   sequential ids. No public page exposes payments, member records or contacts.
 - **Photo uploads:** the file is verified to actually be an image by inspecting
   its magic bytes, not the extension or content-type (both are trivially
   forged). 10 MB max, with per-IP upload throttling.
+- **Rate limits key off `X-Real-IP`**, which nginx overwrites, never off the
+  first entry of `X-Forwarded-For`, which the caller controls and can rotate to
+  get a fresh counter every request. The limits themselves are deliberately
+  generous: at a camp the whole congregation shares one NAT'd IP, so a tight
+  per-IP cap locks out real people instead of stopping abuse.
 - **File paths** sanitized against `../` traversal when reading and writing
   photos.
 - **Money changes are logged** with the author, the amounts and the timestamp,

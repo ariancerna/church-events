@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import type { Role } from "@prisma/client";
 
-import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/http";
 import {
@@ -12,21 +10,23 @@ import {
   canViewEverything,
   canViewPaymentLog,
 } from "@/lib/permissions";
+import { currentUser } from "@/lib/session";
+import type { SessionUser } from "@/lib/session";
 
 export { HttpError };
+export type { SessionUser };
 
-export type SessionUser = {
-  id: string;
-  name?: string | null;
-  username: string;
-  role: Role;
-};
-
-/** Hay sesión válida. Si no, 401. */
+/**
+ * Hay sesión válida y el usuario sigue activo. Si no, 401.
+ *
+ * El rol que devuelve viene de la base, no del token: ver `lib/session.ts`.
+ */
 export async function requireUser(): Promise<SessionUser> {
-  const session = await auth();
-  if (!session?.user?.id) throw new HttpError(401, "No has iniciado sesión.");
-  return session.user as SessionUser;
+  const user = await currentUser();
+  if (!user) {
+    throw new HttpError(401, "Tu sesión ya no es válida. Vuelve a iniciar sesión.");
+  }
+  return user;
 }
 
 /** Puede crear/editar/eliminar (admin, o pastor si PASTOR_CAN_MANAGE). */

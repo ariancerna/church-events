@@ -24,8 +24,14 @@ export async function POST(request: Request, { params }: Params) {
   return handleApi(async () => {
     const { votingCode } = await params;
 
-    enforceRateLimit(`voto:${clientIp(request)}`, {
-      limit: 20,
+    // OJO con este número: en un campamento vota todo el mundo a la vez desde
+    // el mismo WiFi, así que para nginx son cientos de peticiones de UNA sola
+    // IP. Un tope bajo aquí no frena a un abusador, deja fuera a la mitad de la
+    // congregación justo en el momento en que la encuesta importa. Lo que evita
+    // el voto repetido de verdad es el `voterToken` (@@unique en Vote); esto es
+    // solo un freno para que un script no reviente la base.
+    enforceRateLimit(`voto:${clientIp(request.headers)}`, {
+      limit: 300,
       windowMs: 60_000,
       message: "Demasiados intentos. Espera un minuto.",
     });

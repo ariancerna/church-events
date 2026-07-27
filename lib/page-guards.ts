@@ -2,13 +2,13 @@ import "server-only";
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 
-import { auth } from "@/auth";
 import {
   canManage,
   canViewEverything,
   canViewPaymentLog,
   dashboardPath,
 } from "@/lib/permissions";
+import { currentUser } from "@/lib/session";
 
 export type PageUser = { id: string; name: string; username: string; role: Role };
 
@@ -17,15 +17,20 @@ export type PageUser = { id: string; name: string; username: string; role: Role 
  * estos redirigen en vez de lanzar un error, porque el usuario está navegando.
  * El middleware ya filtró antes; esto es la segunda barrera por si alguien
  * llega por otra vía.
+ *
+ * Y es la barrera que de verdad cuenta cuando a alguien se le quita el acceso:
+ * el middleware corre en el runtime edge y no puede consultar la base, así que
+ * dejará pasar a quien lleve un token válido aunque ya esté desactivado. Aquí
+ * es donde se comprueba de verdad (ver `lib/session.ts`).
  */
 export async function getPageUser(): Promise<PageUser> {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+  const user = await currentUser();
+  if (!user) redirect("/login");
   return {
-    id: session.user.id,
-    name: session.user.name ?? session.user.username,
-    username: session.user.username,
-    role: session.user.role,
+    id: user.id,
+    name: user.name ?? user.username,
+    username: user.username,
+    role: user.role,
   };
 }
 
