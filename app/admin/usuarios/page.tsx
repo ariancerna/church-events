@@ -1,9 +1,14 @@
+import Link from "next/link";
+import { KeyRound, ShieldAlert } from "lucide-react";
+
 import { DeleteButton } from "@/components/delete-button";
+import { DismissResetRequestButton } from "@/components/dismiss-reset-request-button";
 import { UserDialog } from "@/components/user-dialog";
 import { EmptyState, PageHeader } from "@/components/ui";
-import { getUsers } from "@/lib/data";
+import { getPendingPasswordResetRequests, getUsers } from "@/lib/data";
+import { formatDate } from "@/lib/format";
 import { requirePageManager } from "@/lib/page-guards";
-import { ROLE_LABEL } from "@/lib/permissions";
+import { ROLE_LABEL, canViewUserLog } from "@/lib/permissions";
 
 const ROLE_CHIP = {
   ADMIN: "bg-indigo-500/12 text-indigo-700 ring-indigo-500/30 dark:text-indigo-300",
@@ -13,15 +18,114 @@ const ROLE_CHIP = {
 
 export default async function UsersPage() {
   const currentUser = await requirePageManager();
-  const users = await getUsers();
+  const [users, resetRequests] = await Promise.all([
+    getUsers(),
+    getPendingPasswordResetRequests(),
+  ]);
 
   return (
     <>
       <PageHeader
         title="Usuarios"
         subtitle="Cada persona entra con su propio usuario y contraseña."
-        action={<UserDialog label="Nuevo usuario" />}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {canViewUserLog(currentUser.role) ? (
+              <Link
+                href="/admin/usuarios/registro"
+                className="btn-secondary btn-sm"
+              >
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                Ver registro
+              </Link>
+            ) : null}
+            <UserDialog label="Nuevo usuario" />
+          </div>
+        }
       />
+
+      {resetRequests.length > 0 ? (
+        <section className="card mb-6 border-amber-500/40 p-4">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <KeyRound className="h-4 w-4 text-amber-600" aria-hidden="true" />
+            Olvidaron su contraseña ({resetRequests.length})
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Reconoce a la persona antes de darle acceso. Al ponerle una
+            contraseña nueva, su solicitud desaparece sola de esta lista.
+          </p>
+
+          <ul className="mt-4 space-y-3">
+            {resetRequests.map((request) => {
+              // El diálogo de edición necesita el usuario entero (rol, correo,
+              // estado), y esa lista ya está arriba: sacarlo de ahí evita una
+              // segunda consulta por cada solicitud.
+              const requestedBy = request.user;
+              const account = requestedBy
+                ? users.find((u) => u.id === requestedBy.id)
+                : undefined;
+
+              return (
+                <li
+                  key={request.id}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-surface-2 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold">
+                      {requestedBy ? (
+                        requestedBy.name
+                      ) : (
+                        <span className="text-muted">
+                          No coincide con ningún usuario
+                        </span>
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-sm text-muted">
+                      Escribió:{" "}
+                      <span className="font-mono break-all">
+                        {request.identifier}
+                      </span>{" "}
+                      · {formatDate(request.createdAt)}
+                    </p>
+                    {request.note ? (
+                      <p className="mt-1.5 whitespace-pre-line text-sm">
+                        “{request.note}”
+                      </p>
+                    ) : null}
+                    {requestedBy && !requestedBy.active ? (
+                      <p className="mt-1.5 text-sm font-medium text-rose-700 dark:text-rose-300">
+                        Ojo: este usuario está inactivo. Aunque le cambies la
+                        contraseña no podrá entrar hasta que lo actives.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex gap-2">
+                    {account ? (
+                      <UserDialog
+                        user={{
+                          id: account.id,
+                          name: account.name,
+                          username: account.username,
+                          email: account.email,
+                          role: account.role,
+                          active: account.active,
+                        }}
+                        label="Cambiar contraseña"
+                        className="btn-primary btn-sm"
+                      />
+                    ) : null}
+                    <DismissResetRequestButton
+                      id={request.id}
+                      identifier={request.identifier}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {users.length === 0 ? (
         <EmptyState title="No hay usuarios" />
@@ -55,6 +159,12 @@ export default async function UsersPage() {
                         ? ` · ${user.groupCount} grupo(s) asignado(s)`
                         : ""}
                     </p>
+                    {user.email ? (
+                      <p className="text-sm text-muted">
+                        Correo:{" "}
+                        <span className="font-mono break-all">{user.email}</span>
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex gap-2">
@@ -63,6 +173,7 @@ export default async function UsersPage() {
                         id: user.id,
                         name: user.name,
                         username: user.username,
+                        email: user.email,
                         role: user.role,
                         active: user.active,
                       }}

@@ -7,7 +7,9 @@ import { authConfig } from "@/auth.config";
 import { prisma } from "@/lib/prisma";
 
 const credentialsSchema = z.object({
-  username: z.string().min(1).max(60),
+  // "identifier" y no "username" porque acepta las dos cosas: el nombre de
+  // usuario o el correo. El máximo es el del correo, que es el más largo.
+  identifier: z.string().min(1).max(160),
   password: z.string().min(1).max(200),
 });
 
@@ -17,16 +19,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       name: "Usuario y contraseña",
       credentials: {
-        username: { label: "Usuario", type: "text" },
+        identifier: { label: "Usuario o correo", type: "text" },
         password: { label: "Contraseña", type: "password" },
       },
       async authorize(raw) {
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
 
-        const username = parsed.data.username.trim().toLowerCase();
+        const identifier = parsed.data.identifier.trim().toLowerCase();
 
-        const user = await prisma.user.findUnique({ where: { username } });
+        // Se entra con el usuario o con el correo, y el "@" decide dónde
+        // buscar. No hay ambigüedad posible: los nombres de usuario tienen
+        // prohibida la arroba (ver `username` en lib/validation.ts), así que un
+        // correo nunca puede colisionar con el usuario de otra persona.
+        const user = identifier.includes("@")
+          ? await prisma.user.findUnique({ where: { email: identifier } })
+          : await prisma.user.findUnique({ where: { username: identifier } });
 
         // Comparamos siempre contra un hash aunque el usuario no exista, para
         // que el tiempo de respuesta no revele qué usuarios están registrados.

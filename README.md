@@ -430,6 +430,7 @@ AUTH_TRUST_HOST=true
 # First run only, to create the admin:
 RUN_SEED=true
 SEED_ADMIN_USERNAME=admin
+SEED_ADMIN_EMAIL=            # optional; lets the admin sign in with it too
 SEED_ADMIN_PASSWORD=a-password-you-will-change-on-first-login
 ```
 
@@ -560,10 +561,35 @@ Run it daily from Task Scheduler. Details that matter:
 > Whatever you choose, **restore it once** onto a scratch database. An untested
 > backup is a guess.
 
+### Changing your own details
+
+Everyone — admin, pastor and leader alike — gets a **profile button in the top
+bar** (their name) leading to `/perfil`, where they can change their real name,
+username, email and password without going through the admin. Changing the
+password asks for the current one; the role and the active flag are not on that
+form and cannot be set through it.
+
 ### If someone forgets their password
 
-The admin goes to **Users → Edit**, types a new one and hands it over. Passwords
-can't be viewed, only replaced.
+They hit **"¿Olvidaste tu contraseña?"** on the sign-in screen and leave a
+request. It shows up at the top of **Users** for the admin, who recognises the
+person, types a new password and hands it over — the request then closes itself.
+
+No email is sent and no reset link is generated, on purpose: running a mail
+server for a church whose admin is one message away buys a fragile moving part
+and little else. The vouching is human.
+
+Requests for a username that doesn't exist are kept too, and can be dismissed
+from the same list — the sign-in screen never says whether an account exists,
+because that answer is the first thing a password attack needs.
+
+Handled requests are deleted automatically after 90 days. The cleanup runs when
+a new request comes in rather than on a schedule: it's the only moment the table
+grows, and a cleanup that only runs when there's something to clean can't
+silently stop working. Pending requests are never deleted, however old — an
+unanswered request is work to do, not clutter.
+
+Passwords can't be viewed, only replaced.
 
 ### If the admin forgets theirs
 
@@ -583,9 +609,12 @@ password, which is why you need a different username).
 ```
 app/
   manifest.ts               PWA manifest (installable app)
-  login/                    Sign-in screen
+  login/                    Sign-in screen (username or email)
+  recuperar/                PUBLIC: "I forgot my password" request form
+  perfil/                   Own account: name, username, email, password
   admin/                    Admin dashboard
     pagos/                  Payment audit log (admin only)
+    usuarios/registro/      Account audit log (admin only)
   pastor/                   Pastor dashboard (same views, read-only)
   lider/                    Leader dashboard (their groups only)
     grupos/[id]/qr/         Printable QR code sheet
@@ -644,8 +673,22 @@ nginx/conf.d/               Reverse proxy configuration
   anyone out until their token expired, up to a week later. The middleware
   can't do this check (it runs on the edge runtime, no database), which is
   exactly why the guards behind it are the ones that count.
-- **Login is throttled** per IP + username, so hammering one account doesn't
+- **Login is throttled** per IP + identifier, so hammering one account doesn't
   lock out everyone else sharing the church WiFi.
+- **Sign in with username _or_ email.** Email is optional per user; the `@`
+  decides which column to look up, and usernames can't contain one, so an email
+  can never collide with somebody else's username.
+- **Password reset requests don't confirm whether an account exists.** The
+  screen answers the same either way — saying "no such user" would turn the form
+  into a convenient way to enumerate the church's accounts.
+- **"My profile" can't change your own role or active flag.** It validates
+  against a separate schema from the admin's user form, and that schema simply
+  doesn't declare those fields, so a hand-rolled request carrying
+  `"role":"ADMIN"` is silently dropped rather than obeyed. Role changes only
+  happen through the user-management endpoints, which check `canManageUsers`.
+- **Changing your own password requires the current one.** Otherwise anyone who
+  found an unlocked phone with a live session could take the account
+  permanently, instead of only until the token expires.
 - **Public links** use 32-character cryptographically random tokens, not
   sequential ids. No public page exposes payments, member records or contacts.
 - **Photo uploads:** the file is verified to actually be an image by inspecting
@@ -662,6 +705,12 @@ nginx/conf.d/               Reverse proxy configuration
   in the same transaction as the change itself. Only the admin can read the log
   and nothing in the app can edit or delete it. See
   [Payment audit log](#payment-audit-log).
+- **Account changes are logged too**, in the same way and for the same reason:
+  a role change is the one edit in this app that grants access to everything
+  else. Creating, editing and deleting users — plus anything anyone changes on
+  their own profile — writes a line at `/admin/usuarios/registro` recording who
+  did it, to whom, and what moved (role, active flag, password, which fields).
+  A save that changes nothing writes nothing, so the log stays worth reading.
 - **One vote per browser** is a playful control, not authentication.
 
 Most of the above is covered by [tests](#tests) — permission isolation, path

@@ -24,19 +24,123 @@ enum PaymentStatus {
 }
 
 model User {
-  id          String       @id @default(cuid())
-  name        String
-  username    String       @unique
-  password    String // hash bcrypt, nunca texto plano
+  id       String  @id @default(cuid())
+  name     String
+  username String  @unique
+  // Segunda forma de entrar: se puede iniciar sesión con el usuario O con el
+  // correo. Es opcional porque los usuarios de siempre nunca dieron uno, y
+  // obligarlos habría dejado fuera a quien no tiene correo. Se guarda siempre
+  // en minúsculas (ver lib/validation.ts) para que buscar no dependa de cómo
+  // lo escriban al entrar.
+  email    String? @unique
+  password String // hash bcrypt, nunca texto plano
+
   role        Role         @default(LEADER)
   active      Boolean      @default(true)
   groups      Group[]      @relation("LeaderGroups")
   paymentLogs PaymentLog[]
   manualVotes Vote[]       @relation("ManualVotes")
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+
+  resetRequests         PasswordResetRequest[] @relation("ResetRequestedBy")
+  resetRequestsResolved PasswordResetRequest[] @relation("ResetResolvedBy")
+
+  userLogsMade     UserLog[] @relation("UserLogActor")
+  userLogsReceived UserLog[] @relation("UserLogTarget")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([role])
+}
+
+enum UserLogAction {
+  CREATE // se creó la cuenta
+  UPDATE // se editó (rol, estado, contraseña, datos)
+  DELETE // se eliminó la cuenta
+}
+
+/// Bitácora de la gestión de cuentas: quién creó, editó o eliminó a quién.
+///
+/// Existe por la misma razón que `PaymentLog`, aplicada a la otra cosa que
+/// importa: los permisos. Sin esto, ascender a alguien a administrador o
+/// desactivar a un líder no dejaba ningún rastro, y era el único cambio
+/// realmente peligroso de la app que nadie estaba mirando.
+///
+/// Los nombres se guardan por copia, igual que en la bitácora de pagos, para
+/// que una línea vieja se siga entendiendo aunque después se borre la cuenta.
+model UserLog {
+  id String @id @default(cuid())
+
+  // Quién hizo el cambio.
+  actor         User?   @relation("UserLogActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId       String?
+  actorName     String
+  actorUsername String
+  actorRole     Role
+
+  // A quién se lo hizo. Puede ser uno mismo: editarse el perfil también cuenta.
+  target         User?   @relation("UserLogTarget", fields: [targetId], references: [id], onDelete: SetNull)
+  targetId       String?
+  targetName     String
+  targetUsername String
+
+  action UserLogAction
+
+  // Lo que de verdad importa vigilar, guardado aparte para poder leerlo de un
+  // vistazo sin descifrar un diff.
+  previousRole    Role?
+  newRole         Role?
+  previousActive  Boolean?
+  newActive       Boolean?
+  passwordChanged Boolean  @default(false)
+
+  /// Los demás campos tocados ("name", "username", "email"). Solo el nombre del
+  /// campo: el valor nuevo ya está en la cuenta y el viejo no aporta nada aquí.
+  changedFields String[] @default([])
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetId])
+  @@index([actorId])
+}
+
+enum ResetRequestStatus {
+  PENDING // esperando a que el admin la atienda
+  RESOLVED // el admin ya le puso contraseña nueva
+  DISMISSED // descartada (no era nadie de la iglesia, duplicada…)
+}
+
+/// Solicitudes de "olvidé mi contraseña".
+///
+/// La app no manda correos a propósito: montar SMTP para una iglesia que ya
+/// tiene al administrador a mano era más frágil que útil. En vez de eso, la
+/// persona deja aquí su solicitud, al admin le aparece en el panel de Usuarios
+/// y le asigna una contraseña nueva con el formulario que ya existía.
+model PasswordResetRequest {
+  id String @id @default(cuid())
+
+  // Lo que la persona escribió (usuario o correo), tal cual. Se guarda aunque
+  // no coincida con nadie: así el admin ve el intento y puede reconocerla, en
+  // vez de quedarse sin rastro de que alguien pidió ayuda.
+  identifier String
+  // Nota opcional de la persona, para identificarse ("soy María, del grupo 3").
+  note       String?
+
+  // El usuario encontrado, si lo hubo. Null = escribieron algo que no existe.
+  user   User?   @relation("ResetRequestedBy", fields: [userId], references: [id], onDelete: Cascade)
+  userId String?
+
+  status       ResetRequestStatus @default(PENDING)
+  resolvedBy   User?              @relation("ResetResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedById String?
+  resolvedAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([resolvedById])
 }
 
 model Event {

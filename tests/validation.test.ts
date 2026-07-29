@@ -10,8 +10,12 @@ import {
   memberUpdateSchema,
   packingListSchema,
   parseBody,
+  passwordResetRequestSchema,
+  passwordResetResolveSchema,
   pollCreateSchema,
+  profileUpdateSchema,
   userCreateSchema,
+  userUpdateSchema,
   voteSchema,
 } from "@/lib/validation";
 
@@ -117,6 +121,97 @@ describe("usuarios", () => {
 
   it("rechaza un rol inventado", () => {
     expect(userCreateSchema.safeParse({ ...base, role: "SUPERADMIN" }).success).toBe(false);
+  });
+
+  it("el correo es opcional y el vacío se guarda como null", () => {
+    // Null y no "": la columna es única, y dos usuarios sin correo chocarían.
+    expect(userCreateSchema.parse(base).email).toBeUndefined();
+    expect(userCreateSchema.parse({ ...base, email: "" }).email).toBeNull();
+    expect(userCreateSchema.parse({ ...base, email: "   " }).email).toBeNull();
+  });
+
+  it("normaliza el correo a minúsculas", () => {
+    // Si no, quien lo escribiera distinto al entrar no se encontraría.
+    expect(userCreateSchema.parse({ ...base, email: " Ana@Correo.COM " }).email).toBe(
+      "ana@correo.com",
+    );
+  });
+
+  it("rechaza un correo mal escrito", () => {
+    for (const email of ["ana", "ana@", "@correo.com", "ana correo.com"]) {
+      expect(userCreateSchema.safeParse({ ...base, email }).success).toBe(false);
+    }
+  });
+
+  it("al editar, mandar el correo vacío se lo quita a la persona", () => {
+    // A diferencia de la contraseña, donde vacío significa "no la cambies".
+    expect(userUpdateSchema.parse({ email: "" }).email).toBeNull();
+    expect(userUpdateSchema.parse({ password: "" }).password).toBe("");
+    expect(userUpdateSchema.parse({ name: "Ana Torres" }).email).toBeUndefined();
+  });
+});
+
+describe("mi perfil", () => {
+  const base = { name: "Ana Torres", username: "ana" };
+
+  it("acepta cambiar solo los datos, sin tocar la contraseña", () => {
+    const parsed = profileUpdateSchema.parse(base);
+    expect(parsed.newPassword).toBeUndefined();
+    expect(parsed.username).toBe("ana");
+  });
+
+  it("NO deja que nadie se cambie el rol ni se reactive", () => {
+    // Lo importante de este esquema. Zod descarta lo que no declara, así que
+    // mandar `role` a mano por la API no asciende a nadie.
+    const parsed = profileUpdateSchema.parse({
+      ...base,
+      role: "ADMIN",
+      active: true,
+      id: "otro-usuario",
+    }) as Record<string, unknown>;
+    expect(parsed.role).toBeUndefined();
+    expect(parsed.active).toBeUndefined();
+    expect(parsed.id).toBeUndefined();
+  });
+
+  it("aplica las mismas reglas de usuario y correo que el alta", () => {
+    expect(profileUpdateSchema.safeParse({ ...base, username: "ana torres" }).success).toBe(
+      false,
+    );
+    expect(profileUpdateSchema.safeParse({ ...base, email: "no-es-correo" }).success).toBe(
+      false,
+    );
+    expect(profileUpdateSchema.parse({ ...base, email: " Ana@Correo.COM " }).email).toBe(
+      "ana@correo.com",
+    );
+  });
+
+  it("exige que la contraseña nueva tenga 8 caracteres", () => {
+    expect(
+      profileUpdateSchema.safeParse({ ...base, newPassword: "1234567" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("solicitudes de contraseña", () => {
+  it("exige que la persona escriba algo con lo que buscarla", () => {
+    expect(passwordResetRequestSchema.safeParse({ identifier: "" }).success).toBe(false);
+    expect(passwordResetRequestSchema.safeParse({ identifier: "   " }).success).toBe(false);
+  });
+
+  it("acepta tanto un usuario como un correo, sin exigir formato", () => {
+    // Quien lo escribe ya está teniendo problemas para entrar: filtrar por
+    // formato solo le quitaría la única vía que le queda para pedir ayuda.
+    expect(passwordResetRequestSchema.parse({ identifier: "ana" }).identifier).toBe("ana");
+    expect(
+      passwordResetRequestSchema.parse({ identifier: "ana@correo.com" }).identifier,
+    ).toBe("ana@correo.com");
+  });
+
+  it("solo deja cerrar una solicitud como atendida o descartada", () => {
+    expect(passwordResetResolveSchema.safeParse({ status: "RESOLVED" }).success).toBe(true);
+    expect(passwordResetResolveSchema.safeParse({ status: "DISMISSED" }).success).toBe(true);
+    expect(passwordResetResolveSchema.safeParse({ status: "PENDING" }).success).toBe(false);
   });
 });
 

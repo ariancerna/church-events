@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell";
+import { LEADER_NAV } from "@/lib/nav";
 import { requirePageLeader } from "@/lib/page-guards";
 import { ROLE_LABEL } from "@/lib/permissions";
 
@@ -13,7 +14,7 @@ export default async function LeaderLayout({
     <AppShell
       user={{ name: user.name, role: ROLE_LABEL[user.role] }}
       home="/lider"
-      nav={[{ href: "/lider", label: "Mis grupos", icon: "grupos" }]}
+      nav={LEADER_NAV}
     >
       {children}
     </AppShell>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { loginAction, type LoginState } from "@/app/actions/auth";
 
@@ -14,22 +15,26 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
 
       <div>
-        <label className="label" htmlFor="username">
-          Usuario
+        <label className="label" htmlFor="identifier">
+          Usuario o correo
         </label>
         <input
-          id="username"
-          name="username"
+          id="identifier"
+          name="identifier"
           type="text"
           className="input"
-          placeholder="tu.usuario"
+          placeholder="tu.usuario o tucorreo@gmail.com"
           autoComplete="username"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
+          maxLength={160}
           required
           autoFocus
         />
+        <p className="mt-1.5 text-xs text-muted">
+          Puedes entrar con cualquiera de los dos.
+        </p>
       </div>
 
       <div>
@@ -68,6 +73,15 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <button type="submit" className="btn-primary w-full" disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
       </button>
+
+      <p className="text-center">
+        <Link
+          href="/recuperar"
+          className="text-sm font-semibold text-brand hover:underline"
+        >
+          ¿Olvidaste tu contraseña?
+        </Link>
+      </p>
     </form>
   );
 }

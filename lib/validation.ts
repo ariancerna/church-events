@@ -182,9 +182,29 @@ const password = z
   .min(8, "La contraseña debe tener al menos 8 caracteres.")
   .max(200);
 
+/**
+ * Correo opcional del usuario.
+ *
+ * Se pasa a minúsculas porque también sirve para entrar: si se guardara tal
+ * cual, quien lo escribiera distinto al iniciar sesión no se encontraría a sí
+ * mismo. Y el vacío se guarda como null, no como "", porque la columna es
+ * única y dos cuentas sin correo chocarían entre ellas.
+ */
+const optionalEmail = z
+  .string()
+  .max(160, "Máximo 160 caracteres.")
+  .transform((v) => v.trim().toLowerCase())
+  .refine((v) => v === "" || z.string().email().safeParse(v).success, {
+    message: "Escribe un correo válido, por ejemplo maria@gmail.com.",
+  })
+  .transform((v) => (v === "" ? null : v))
+  .nullable()
+  .optional();
+
 export const userCreateSchema = z.object({
   name: z.string().trim().min(2, "Escribe el nombre de la persona.").max(120),
   username,
+  email: optionalEmail,
   password,
   role: z.enum(["ADMIN", "PASTOR", "LEADER"]),
 });
@@ -192,10 +212,49 @@ export const userCreateSchema = z.object({
 export const userUpdateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   username: username.optional(),
+  // Vacío = quitarle el correo (a diferencia de la contraseña, ver abajo).
+  email: optionalEmail,
   // Vacío = no cambiar la contraseña.
   password: z.union([password, z.literal("")]).optional(),
   role: z.enum(["ADMIN", "PASTOR", "LEADER"]).optional(),
   active: z.boolean().optional(),
+});
+
+/**
+ * Lo que cada quien puede cambiarse a sí mismo desde "Mi perfil".
+ *
+ * Fíjate en lo que NO está: `role` ni `active`. No es un olvido — es el punto
+ * entero de que este esquema exista aparte de `userUpdateSchema`. Si aquí
+ * cupiera el rol, cualquier líder podría ascenderse a administrador con una
+ * llamada hecha a mano, y la separación de permisos de toda la app se caería
+ * por esa rendija. Esas dos cosas solo las toca quien gestiona usuarios.
+ */
+export const profileUpdateSchema = z.object({
+  name: z.string().trim().min(2, "Escribe tu nombre.").max(120),
+  username,
+  email: optionalEmail,
+  // Vacío = no cambiar la contraseña, igual que en el formulario del admin.
+  newPassword: z.union([password, z.literal("")]).optional(),
+  // Solo hace falta si se está cambiando la contraseña; la ruta lo exige.
+  currentPassword: z.string().max(200).optional(),
+});
+
+// --- Solicitudes de "olvidé mi contraseña" ----------------------------------
+
+export const passwordResetRequestSchema = z.object({
+  // A propósito no se valida que exista ni que tenga forma de usuario o de
+  // correo: es texto que escribe alguien que ya está teniendo problemas para
+  // entrar, y el admin sabrá interpretarlo mejor que una expresión regular.
+  identifier: z
+    .string()
+    .trim()
+    .min(1, "Escribe tu usuario o tu correo.")
+    .max(160, "Máximo 160 caracteres."),
+  note: z.string().trim().max(300, "Máximo 300 caracteres.").optional(),
+});
+
+export const passwordResetResolveSchema = z.object({
+  status: z.enum(["RESOLVED", "DISMISSED"]),
 });
 
 /** Parsea el body JSON de una petición y lanza HttpError 400 si no valida. */

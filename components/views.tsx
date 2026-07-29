@@ -362,11 +362,17 @@ export function GroupCard({
   href,
   feeAmount,
   manageSlot,
+  showLeader = true,
 }: {
   group: GroupSummary;
   href: string;
   feeAmount?: number | null;
   manageSlot?: React.ReactNode;
+  /**
+   * En el panel del propio líder sobra: ya sabe que el grupo es suyo, y como
+   * esa consulta no carga el nombre saldría un "Líder: sin asignar" falso.
+   */
+  showLeader?: boolean;
 }) {
   return (
     <div className="card flex h-full flex-col p-5">
@@ -374,9 +380,11 @@ export function GroupCard({
         <h3 className="truncate text-lg font-semibold group-hover/link:text-brand">
           {group.name}
         </h3>
-        <p className="mt-0.5 text-sm text-muted">
-          Líder: {group.leaderName ?? "sin asignar"}
-        </p>
+        {showLeader ? (
+          <p className="mt-0.5 text-sm text-muted">
+            Líder: {group.leaderName ?? "sin asignar"}
+          </p>
+        ) : null}
       </Link>
 
       {group.mission ? (

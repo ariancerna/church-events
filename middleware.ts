@@ -47,5 +47,12 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/", "/login", "/admin/:path*", "/pastor/:path*", "/lider/:path*"],
+  matcher: [
+    "/",
+    "/login",
+    "/perfil",
+    "/admin/:path*",
+    "/pastor/:path*",
+    "/lider/:path*",
+  ],
 };

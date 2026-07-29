@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell";
+import { PASTOR_NAV } from "@/lib/nav";
 import { requirePageGlobalViewer } from "@/lib/page-guards";
 import { ROLE_LABEL } from "@/lib/permissions";
 
@@ -13,10 +14,7 @@ export default async function PastorLayout({
     <AppShell
       user={{ name: user.name, role: ROLE_LABEL[user.role] }}
       home="/pastor"
-      nav={[
-        { href: "/pastor", label: "Eventos", icon: "eventos" },
-        { href: "/pastor/estadisticas", label: "Estadísticas", icon: "estadisticas" },
-      ]}
+      nav={PASTOR_NAV}
     >
       {children}
     </AppShell>

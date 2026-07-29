@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   ScrollText,
+  UserCircle,
   Users,
   UsersRound,
   X,
@@ -97,10 +98,21 @@ export function AppShell({ user, home, nav, children }: Props) {
             <ThemeToggle />
 
             <div className="hidden items-center gap-2 md:flex">
-              <div className="text-right leading-tight">
-                <p className="text-sm font-semibold">{user.name}</p>
-                <p className="text-xs text-muted">{user.role}</p>
-              </div>
+              <Link
+                href="/perfil"
+                title="Mi perfil"
+                className={`flex items-center gap-2 rounded-lg py-1.5 pl-2 pr-3 transition ${
+                  pathname === "/perfil"
+                    ? "bg-brand/10 text-brand"
+                    : "hover:bg-surface-2"
+                }`}
+              >
+                <UserCircle className="h-6 w-6 shrink-0" aria-hidden="true" />
+                <span className="text-left leading-tight">
+                  <span className="block text-sm font-semibold">{user.name}</span>
+                  <span className="block text-xs text-muted">{user.role}</span>
+                </span>
+              </Link>
               <SignOutButton />
             </div>
 
@@ -141,11 +153,25 @@ export function AppShell({ user, home, nav, children }: Props) {
                 );
               })}
             </nav>
-            <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
-              <div className="leading-tight">
-                <p className="text-sm font-semibold">{user.name}</p>
-                <p className="text-xs text-muted">{user.role}</p>
-              </div>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+              <Link
+                href="/perfil"
+                className={`-ml-3 flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 transition ${
+                  pathname === "/perfil"
+                    ? "bg-brand/10 text-brand"
+                    : "hover:bg-surface-2"
+                }`}
+              >
+                <UserCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-sm font-semibold">
+                    {user.name}
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {user.role} · Mi perfil
+                  </span>
+                </span>
+              </Link>
               <SignOutButton withLabel />
             </div>
           </div>

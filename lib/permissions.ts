@@ -54,6 +54,15 @@ export function canViewPaymentLog(role: Role): boolean {
   return role === "ADMIN";
 }
 
+/**
+ * Bitácora de cuentas: SOLO el administrador, por lo mismo que la de pagos.
+ * Aquí se ve quién ascendió a quién y quién le cambió la contraseña a quién;
+ * su valor está en que la revise alguien distinto del que hace los cambios.
+ */
+export function canViewUserLog(role: Role): boolean {
+  return role === "ADMIN";
+}
+
 /** Ruta del panel principal según el rol. */
 export function dashboardPath(role: Role): string {
   switch (role) {

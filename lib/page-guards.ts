@@ -6,6 +6,7 @@ import {
   canManage,
   canViewEverything,
   canViewPaymentLog,
+  canViewUserLog,
   dashboardPath,
 } from "@/lib/permissions";
 import { currentUser } from "@/lib/session";
@@ -54,6 +55,13 @@ export async function requirePageGlobalViewer(): Promise<PageUser> {
 export async function requirePagePaymentLogViewer(): Promise<PageUser> {
   const user = await getPageUser();
   if (!canViewPaymentLog(user.role)) redirect(dashboardPath(user.role));
+  return user;
+}
+
+/** Bitácora de cuentas. Mismo criterio que la de pagos: solo el admin. */
+export async function requirePageUserLogViewer(): Promise<PageUser> {
+  const user = await getPageUser();
+  if (!canViewUserLog(user.role)) redirect(dashboardPath(user.role));
   return user;
 }
 

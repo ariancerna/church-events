@@ -395,6 +395,64 @@ export async function getGroupsForLeader(leaderId: string): Promise<GroupSummary
   }));
 }
 
+/**
+ * Lo que ve el líder al entrar: sus grupos ordenados por evento.
+ *
+ * Va aparte de `getGroupsForLeader` porque el panel necesita el evento como
+ * cabecera —fecha y link a la página pública con la lista de qué llevar—, y
+ * `GroupSummary` solo carga el nombre. Un líder tiene un puñado de grupos, así
+ * que agrupar en memoria sale más barato que una segunda consulta.
+ */
+export type LeaderEvent = {
+  id: string;
+  name: string;
+  date: Date | null;
+  publicCode: string;
+  groups: GroupSummary[];
+};
+
+export async function getEventsForLeader(
+  leaderId: string,
+): Promise<LeaderEvent[]> {
+  const groups = await prisma.group.findMany({
+    where: { leaderId },
+    orderBy: [{ event: { date: "asc" } }, { createdAt: "asc" }],
+    include: {
+      event: true,
+      members: { select: countableSelect },
+    },
+  });
+
+  const events = new Map<string, LeaderEvent>();
+
+  for (const g of groups) {
+    let event = events.get(g.eventId);
+    if (!event) {
+      event = {
+        id: g.event.id,
+        name: g.event.name,
+        date: g.event.date,
+        publicCode: g.event.publicCode,
+        groups: [],
+      };
+      events.set(g.eventId, event);
+    }
+
+    event.groups.push({
+      id: g.id,
+      name: g.name,
+      mission: g.mission,
+      leaderId: g.leaderId,
+      leaderName: null,
+      eventId: g.eventId,
+      eventName: g.event.name,
+      stats: statsOf(g.members, toNumOrNull(g.event.feeAmount)),
+    });
+  }
+
+  return [...events.values()];
+}
+
 /** Todos los grupos de todos los eventos (admin y pastor). */
 export async function getAllGroupSummaries(): Promise<GroupSummary[]> {
   const groups = await prisma.group.findMany({
@@ -481,6 +539,7 @@ export async function getUsers() {
       id: true,
       name: true,
       username: true,
+      email: true,
       role: true,
       active: true,
       createdAt: true,
@@ -491,10 +550,71 @@ export async function getUsers() {
     id: u.id,
     name: u.name,
     username: u.username,
+    email: u.email,
     role: u.role,
     active: u.active,
     groupCount: u._count.groups,
   }));
+}
+
+/**
+ * Los datos que alguien ve de sí mismo en "Mi perfil".
+ *
+ * `currentUser()` no trae el correo porque a los guards no les hace falta y no
+ * conviene arrastrarlo en cada petición; aquí sí, que es donde se edita.
+ */
+export async function getProfile(userId: string) {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      email: true,
+      role: true,
+      createdAt: true,
+    },
+  });
+}
+
+// --- Bitácora de cuentas ----------------------------------------------------
+
+export const USER_LOG_PAGE_SIZE = 50;
+
+/** La bitácora de gestión de cuentas, de lo más reciente a lo más viejo. */
+export async function getUserLog({ page = 1 }: { page?: number } = {}) {
+  const current = Math.max(1, page);
+
+  const [entries, total] = await Promise.all([
+    prisma.userLog.findMany({
+      orderBy: { createdAt: "desc" },
+      skip: (current - 1) * USER_LOG_PAGE_SIZE,
+      take: USER_LOG_PAGE_SIZE,
+    }),
+    prisma.userLog.count(),
+  ]);
+
+  return { entries, total };
+}
+
+/**
+ * Solicitudes de contraseña que el administrador aún no ha atendido.
+ *
+ * Se traen todas sin paginar a propósito: si esta lista llega a ser larga el
+ * problema no es la consulta, es que nadie la está mirando.
+ */
+export async function getPendingPasswordResetRequests() {
+  return prisma.passwordResetRequest.findMany({
+    where: { status: "PENDING" },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      identifier: true,
+      note: true,
+      createdAt: true,
+      user: { select: { id: true, name: true, username: true, active: true } },
+    },
+  });
 }
 
 // --- Bitácora de pagos ------------------------------------------------------

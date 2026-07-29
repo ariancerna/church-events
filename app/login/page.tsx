@@ -31,16 +31,12 @@ export default async function LoginPage({
               {APP_NAME}
             </p>
             <p className="mt-1 text-sm text-muted">
-              Entra con el usuario que te dieron
+              Entra con el usuario o el correo que te dieron
             </p>
           </div>
 
           <LoginForm callbackUrl={callbackUrl ?? "/"} />
         </div>
-
-        <p className="mt-6 text-center text-xs text-muted">
-          ¿Olvidaste tu contraseña? Pídele al administrador que te la cambie.
-        </p>
       </div>
     </main>
   );

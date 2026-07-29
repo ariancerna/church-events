@@ -12,6 +12,7 @@ export type EditableUser = {
   id: string;
   name: string;
   username: string;
+  email: string | null;
   role: "ADMIN" | "PASTOR" | "LEADER";
   active: boolean;
 };
@@ -36,6 +37,8 @@ export function UserDialog({ user, label, className }: Props) {
       const base = {
         name: String(formData.get("name") ?? ""),
         username: String(formData.get("username") ?? ""),
+        // Vacío se manda igual: es como se le quita el correo a alguien.
+        email: String(formData.get("email") ?? ""),
         role: String(formData.get("role") ?? "LEADER"),
       };
 
@@ -122,6 +125,29 @@ export function UserDialog({ user, label, className }: Props) {
               <p className="mt-1.5 text-xs text-muted">
                 Sin espacios ni tildes. Se permiten letras, números, punto, guion
                 y guion bajo.
+              </p>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="user-email">
+                Correo electrónico{" "}
+                <span className="font-normal text-muted">(opcional)</span>
+              </label>
+              <input
+                id="user-email"
+                name="email"
+                type="email"
+                className="input"
+                defaultValue={user?.email ?? ""}
+                placeholder="maria@gmail.com"
+                maxLength={160}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              <p className="mt-1.5 text-xs text-muted">
+                Si lo pones, la persona podrá entrar con su usuario o con su
+                correo, el que recuerde.
               </p>
             </div>
 
