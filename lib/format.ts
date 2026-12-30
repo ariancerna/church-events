@@ -12,14 +12,32 @@ export function formatCurrency(value: number | null | undefined): string {
   return currencyFormatter.format(value ?? 0);
 }
 
-export function formatDate(date: Date | string | null | undefined): string {
-  if (!date) return "Sin fecha";
-  const d = typeof date === "string" ? new Date(date) : date;
+/**
+ * La hora de la iglesia. Va escrita aquí porque el servidor puede estar en otro
+ * país (los de Vercel van en UTC) y sin esto un pago de las 8 de la noche
+ * saldría con la hora, y a veces el día, equivocados.
+ */
+export const TIME_ZONE = "America/Lima";
+
+/** El día en que ocurrió algo: cuándo se creó una cuenta, por ejemplo. */
+export function formatDate(date: Date | string): string {
   return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
+    day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(d);
+    timeZone: TIME_ZONE,
+  }).format(new Date(date));
+}
+
+export function formatTime(date: Date | string): string {
+  return new Intl.DateTimeFormat("es-PE", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  })
+    .format(new Date(date))
+    // Para que "10:36 p. m." no se parta en dos líneas.
+    .replace(/\s/g, "\u00a0");
 }
 
 /** Fecha en formato `yyyy-MM-dd` para los <input type="date">. */

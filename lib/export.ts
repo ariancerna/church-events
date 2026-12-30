@@ -2,7 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 
 import { prisma } from "@/lib/prisma";
-import { PAYMENT_LABEL } from "@/lib/format";
+import { PAYMENT_LABEL, TIME_ZONE } from "@/lib/format";
 
 /**
  * Genera el Excel de un evento completo o de un solo grupo.
@@ -173,6 +173,7 @@ function formatDateTime(date: Date): string {
   return new Intl.DateTimeFormat("es-PE", {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: TIME_ZONE,
   }).format(date);
 }
 
