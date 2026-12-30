@@ -1,4 +1,4 @@
-import { EventsView } from "@/components/views";
+import { EventsView } from "@/components/views/events-view";
 import { requirePageGlobalViewer } from "@/lib/page-guards";
 import { canManage } from "@/lib/permissions";
 

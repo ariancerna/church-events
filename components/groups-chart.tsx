@@ -13,7 +13,7 @@ import {
 } from "recharts";
 
 import { formatCurrency } from "@/lib/format";
-import type { GroupSummary } from "@/lib/types";
+import type { ChartGroup } from "@/lib/types";
 
 // Colores fijos con suficiente contraste en las dos tonalidades.
 const COLORS = {
@@ -25,13 +25,27 @@ const COLORS = {
 
 const AXIS = { fill: "var(--muted)", fontSize: 12 };
 
+/**
+ * Los dos gráficos por grupo. No lo importes directamente: arrastra Recharts,
+ * que pesa más que el resto de la página junta. Usa `GroupsCharts` de
+ * components/groups-charts.tsx, que lo carga solo cuando hace falta.
+ */
+export default function GroupsChart({ groups }: { groups: ChartGroup[] }) {
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <GroupsPaymentChart groups={groups} />
+      <GroupsMoneyChart groups={groups} />
+    </div>
+  );
+}
+
 /** Barras apiladas: cuántos integrantes pagaron / parcial / no pagaron por grupo. */
-export function GroupsPaymentChart({ groups }: { groups: GroupSummary[] }) {
+function GroupsPaymentChart({ groups }: { groups: ChartGroup[] }) {
   const data = groups.map((g) => ({
     name: g.name,
-    Pagado: g.stats.paid,
-    Parcial: g.stats.partial,
-    "Sin pagar": g.stats.unpaid,
+    Pagado: g.paid,
+    Parcial: g.partial,
+    "Sin pagar": g.unpaid,
   }));
 
   if (data.length === 0) return null;
@@ -80,10 +94,10 @@ export function GroupsPaymentChart({ groups }: { groups: GroupSummary[] }) {
 }
 
 /** Barras de dinero recaudado por grupo. */
-export function GroupsMoneyChart({ groups }: { groups: GroupSummary[] }) {
+function GroupsMoneyChart({ groups }: { groups: ChartGroup[] }) {
   const data = groups.map((g) => ({
     name: g.name,
-    Recaudado: g.stats.collected,
+    Recaudado: g.collected,
   }));
 
   if (data.length === 0) return null;

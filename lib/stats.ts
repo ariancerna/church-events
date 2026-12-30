@@ -1,5 +1,5 @@
 import type { PaymentStatus } from "@prisma/client";
-import type { Stats } from "@/lib/types";
+import type { ChartGroup, GroupSummary, Stats } from "@/lib/types";
 
 type CountableMember = {
   paymentStatus: PaymentStatus;
@@ -88,4 +88,18 @@ export function sumStats(all: Stats[]): Stats {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * Recorta los grupos a lo que dibujan los gráficos: todo lo que recibe un
+ * componente del navegador viaja dentro de la página.
+ */
+export function toChartGroups(groups: GroupSummary[]): ChartGroup[] {
+  return groups.map(({ name, stats }) => ({
+    name,
+    paid: stats.paid,
+    partial: stats.partial,
+    unpaid: stats.unpaid,
+    collected: stats.collected,
+  }));
 }

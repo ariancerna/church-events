@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { GroupDetailView } from "@/components/views";
+import { GroupDetailView } from "@/components/views/group-detail-view";
 import { prisma } from "@/lib/prisma";
 import { requirePageLeader } from "@/lib/page-guards";
 

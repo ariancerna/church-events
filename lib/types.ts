@@ -107,6 +107,15 @@ export type PaymentLogEntry = {
   newAmount: number | null;
 };
 
+/** Lo único que necesitan los gráficos de cada grupo. */
+export type ChartGroup = {
+  name: string;
+  paid: number;
+  partial: number;
+  unpaid: number;
+  collected: number;
+};
+
 export type LeaderOption = {
   id: string;
   name: string;

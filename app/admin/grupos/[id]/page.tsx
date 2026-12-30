@@ -1,4 +1,4 @@
-import { GroupDetailView } from "@/components/views";
+import { GroupDetailView } from "@/components/views/group-detail-view";
 import { getGroupDetail } from "@/lib/data";
 import { requirePageManager } from "@/lib/page-guards";
 

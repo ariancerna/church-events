@@ -1,4 +1,4 @@
-import { EventsView } from "@/components/views";
+import { EventsView } from "@/components/views/events-view";
 import { requirePageManager } from "@/lib/page-guards";
 
 export default async function AdminEventsPage({

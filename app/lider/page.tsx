@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, ExternalLink } from "lucide-react";
 
-import { GroupCard } from "@/components/views";
+import { GroupCard } from "@/components/views/group-card";
 import { EmptyState, PageHeader, StatsPanel } from "@/components/ui";
 import { getEventsForLeader } from "@/lib/data";
 import { formatDate } from "@/lib/format";

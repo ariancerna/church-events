@@ -1,4 +1,4 @@
-import { EventDetailView } from "@/components/views";
+import { EventDetailView } from "@/components/views/event-detail-view";
 import { requirePageManager } from "@/lib/page-guards";
 import { canManagePolls } from "@/lib/permissions";
 

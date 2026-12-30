@@ -1,4 +1,4 @@
-import { GroupDetailView } from "@/components/views";
+import { GroupDetailView } from "@/components/views/group-detail-view";
 import { getGroupDetail } from "@/lib/data";
 import { requirePageGlobalViewer } from "@/lib/page-guards";
 import { canCheckInAnyGroup, canManage } from "@/lib/permissions";
