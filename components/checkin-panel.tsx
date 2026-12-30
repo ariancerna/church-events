@@ -254,15 +254,15 @@ function QrScanner({
   const lastScan = useRef<{ text: string; at: number }>({ text: "", at: 0 });
 
   useEffect(() => {
-    let scanner: import("html5-qrcode").Html5Qrcode | null = null;
     let cancelled = false;
+    let turnOff: (() => Promise<void>) | null = null;
 
     (async () => {
       try {
         const { Html5Qrcode } = await import("html5-qrcode");
         if (cancelled) return;
-        scanner = new Html5Qrcode(READER_ID);
-        await scanner.start(
+        const scanner = new Html5Qrcode(READER_ID);
+        const started = scanner.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 240, height: 240 } },
           (decodedText) => {
@@ -278,7 +278,13 @@ function QrScanner({
           },
           undefined,
         );
+        // html5-qrcode lanza un error si se le pide parar mientras la cámara
+        // todavía está encendiendo (por ejemplo, esperando el permiso). Hay que
+        // esperar a que termine: si no, la cámara se quedaría encendida.
+        turnOff = () => started.then(() => scanner.stop());
+        await started;
       } catch (e) {
+        if (cancelled) return;
         console.error(e);
         setError(
           "No se pudo abrir la cámara. Da permiso en el navegador y recuerda que en el celular la cámara solo funciona por HTTPS.",
@@ -288,12 +294,7 @@ function QrScanner({
 
     return () => {
       cancelled = true;
-      if (scanner) {
-        scanner
-          .stop()
-          .then(() => scanner?.clear())
-          .catch(() => {});
-      }
+      turnOff?.().catch(() => {});
     };
   }, [onScan]);
 
