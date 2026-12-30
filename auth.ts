@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import { authConfig } from "@/auth.config";
+import { throttleLogin } from "@/lib/login-throttle";
 import { prisma } from "@/lib/prisma";
 
 const credentialsSchema = z.object({
@@ -22,11 +23,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         identifier: { label: "Usuario o correo", type: "text" },
         password: { label: "Contraseña", type: "password" },
       },
-      async authorize(raw) {
+      async authorize(raw, request) {
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
 
         const identifier = parsed.data.identifier.trim().toLowerCase();
+
+        // Antes de tocar la base y bcrypt. Tiene que ir aquí y no en el
+        // formulario: es el único punto por el que pasan los dos caminos de
+        // entrada (ver lib/login-throttle.ts).
+        throttleLogin(request.headers, identifier);
 
         // Se entra con el usuario o con el correo, y el "@" decide dónde
         // buscar. No hay ambigüedad posible: los nombres de usuario tienen

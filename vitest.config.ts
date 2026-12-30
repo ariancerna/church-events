@@ -11,6 +11,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // next-auth importa "next/server" sin extensión y Node no lo resuelve por su
+    // cuenta. Pasándolo por Vite sí, y así el login se prueba con el Auth.js real.
+    server: { deps: { inline: ["next-auth"] } },
   },
   resolve: {
     alias: {

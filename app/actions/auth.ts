@@ -5,42 +5,12 @@ import { headers } from "next/headers";
 
 import { signIn, signOut } from "@/auth";
 import { HttpError } from "@/lib/http";
+import { LoginThrottledError } from "@/lib/login-throttle";
 import { prisma } from "@/lib/prisma";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 import { passwordResetRequestSchema } from "@/lib/validation";
 
 export type LoginState = { error: string | null };
-
-/**
- * Freno a la fuerza bruta. El login es a la vez la puerta más valiosa y la más
- * cara de atender (bcrypt con 12 rondas), así que conviene cortar antes.
- *
- * Se cuentan dos cosas distintas a propósito:
- *
- *  - Por IP + usuario: aporrear una cuenta concreta se frena rápido, y no deja
- *    fuera al resto de la gente que comparte esa IP (en la iglesia todos salen
- *    por el mismo WiFi).
- *  - Por IP a secas, más holgado: evita que se esquive lo anterior probando un
- *    usuario distinto en cada intento.
- *
- * El contador va por lo que la persona escribió, no por la cuenta a la que
- * corresponde: quien conozca el usuario Y el correo de alguien tiene dos cubos
- * en vez de uno. Se acepta porque saber cuál es el cubo real exigiría consultar
- * la base ANTES de limitar, que es justo el trabajo que esto evita; y de todos
- * modos el límite por IP sigue cortando el intento en seco.
- */
-function throttleLogin(ip: string, identifier: string) {
-  enforceRateLimit(`login:${ip}:${identifier}`, {
-    limit: 8,
-    windowMs: 5 * 60_000,
-    message: "Demasiados intentos con este usuario. Espera unos minutos.",
-  });
-  enforceRateLimit(`login:${ip}`, {
-    limit: 40,
-    windowMs: 5 * 60_000,
-    message: "Demasiados intentos desde esta conexión. Espera unos minutos.",
-  });
-}
 
 /** Evita "open redirects": solo aceptamos rutas internas. */
 function safePath(value: FormDataEntryValue | null): string {
@@ -63,13 +33,6 @@ export async function loginAction(
   }
 
   try {
-    throttleLogin(clientIp(await headers()), identifier.toLowerCase());
-  } catch (error) {
-    if (error instanceof HttpError) return { error: error.message };
-    throw error;
-  }
-
-  try {
     // Redirigimos a "/" y el middleware manda a cada quien a su panel según rol.
     await signIn("credentials", {
       identifier,
@@ -77,6 +40,10 @@ export async function loginAction(
       redirectTo: safePath(formData.get("callbackUrl")),
     });
   } catch (error) {
+    // El límite de intentos se aplica dentro de `authorize` (ver auth.ts).
+    if (error instanceof LoginThrottledError) {
+      return { error: error.userMessage };
+    }
     if (error instanceof AuthError) {
       return { error: "Usuario, correo o contraseña incorrectos." };
     }
