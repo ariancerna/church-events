@@ -12,6 +12,16 @@ export type SessionUser = {
   role: Role;
 };
 
+type SessionState = {
+  /** El usuario según la base, o null si no hay sesión válida. */
+  user: SessionUser | null;
+  /**
+   * El navegador trae un token que ya no coincide con la base: a esa persona la
+   * eliminaron, la desactivaron o le cambiaron el rol con la sesión abierta.
+   */
+  stale: boolean;
+};
+
 /**
  * El usuario de la petición actual, verificado contra la base de datos.
  *
@@ -27,23 +37,30 @@ export type SessionUser = {
  * preguntan los dos, y sin él se consultaba dos veces. Se olvida al terminar la
  * petición, así que la siguiente vuelve a mirar la base.
  *
- * Devuelve null si no hay sesión, si el usuario ya no existe o si está inactivo.
+ * `user` es null si no hay sesión, si el usuario ya no existe o si está inactivo.
  */
-export const currentUser = cache(async function currentUser(): Promise<SessionUser | null> {
+export const sessionState = cache(async function sessionState(): Promise<SessionState> {
   const session = await auth();
   const id = session?.user?.id;
-  if (!id) return null;
+  if (!id) return { user: null, stale: false };
 
   const user = await prisma.user.findUnique({
     where: { id },
     select: { id: true, name: true, username: true, role: true, active: true },
   });
-  if (!user || !user.active) return null;
+  if (!user || !user.active) return { user: null, stale: true };
 
   return {
-    id: user.id,
-    name: user.name,
-    username: user.username,
-    role: user.role,
+    user: {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      role: user.role,
+    },
+    stale: user.role !== session.user.role,
   };
 });
+
+export async function currentUser(): Promise<SessionUser | null> {
+  return (await sessionState()).user;
+}

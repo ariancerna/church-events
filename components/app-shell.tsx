@@ -57,8 +57,11 @@ export function AppShell({ user, home, nav, children }: Props) {
   // Al navegar, cerramos el menú desplegable del celular.
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  // Recién entrado, la dirección se queda en "/" aunque ya se vea el panel.
   const isActive = (href: string) =>
-    href === home ? pathname === href : pathname.startsWith(href);
+    href === home
+      ? pathname === href || pathname === "/"
+      : pathname.startsWith(href);
 
   return (
     <div className="min-h-dvh">

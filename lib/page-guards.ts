@@ -9,7 +9,7 @@ import {
   canViewUserLog,
   dashboardPath,
 } from "@/lib/permissions";
-import { currentUser } from "@/lib/session";
+import { sessionState } from "@/lib/session";
 
 export type PageUser = { id: string; name: string; username: string; role: Role };
 
@@ -23,9 +23,14 @@ export type PageUser = { id: string; name: string; username: string; role: Role 
  * el middleware corre en el runtime edge y no puede consultar la base, así que
  * dejará pasar a quien lleve un token válido aunque ya esté desactivado. Aquí
  * es donde se comprueba de verdad (ver `lib/session.ts`).
+ *
+ * Con un token viejo no basta con mandar a /login: el middleware vería la
+ * sesión, devolvería al panel, y el navegador daría vueltas hasta rendirse. Hay
+ * que borrar la cookie antes, y eso solo puede hacerlo una ruta de la API.
  */
 export async function getPageUser(): Promise<PageUser> {
-  const user = await currentUser();
+  const { user, stale } = await sessionState();
+  if (stale) redirect("/api/sesion");
   if (!user) redirect("/login");
   return {
     id: user.id,

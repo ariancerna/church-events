@@ -567,6 +567,10 @@ prisma/
   anyone out until their token expired, up to a week later. The middleware
   can't do this check (it runs on the edge runtime, no database), which is
   exactly why the guards behind it are the ones that count.
+  Someone removed, deactivated or given another role while signed in goes
+  through [`/api/sesion`](app/api/sesion/route.ts), which clears the outdated
+  cookie before showing the login. Sending them straight to `/login` would loop
+  forever: the middleware still sees a session there and sends them back.
 - **Login is throttled** on every way in — the form and the Auth.js endpoint
   behind it ([`lib/login-throttle.ts`](lib/login-throttle.ts)) — per IP +
   identifier, so hammering one account doesn't
