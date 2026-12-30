@@ -22,7 +22,7 @@ const CLOSED_MS = 30_000;
  *  - **Encuesta cerrada.** Los resultados están congelados. No se para del todo
  *    porque el pastor puede reabrirla, pero pasa a mirar cada 30 s.
  *
- * Importa porque son cientos de móviles a la vez y una sola VPS: cada petición
+ * Importa porque son cientos de móviles a la vez contra una sola base: cada petición
  * son tres consultas, y antes cada teléfono pedía 10 por minuto para siempre.
  */
 export function useLiveResults(

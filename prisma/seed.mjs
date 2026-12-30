@@ -5,8 +5,8 @@
  *
  * Es idempotente: si el usuario ya existe solo actualiza su nombre y su rol,
  * nunca pisa la contraseña (así puedes correrlo en cada despliegue sin miedo).
- * Escrito en JavaScript puro a propósito, para que corra con `node` tal cual
- * dentro del contenedor de producción, sin necesitar TypeScript.
+ * Escrito en JavaScript puro a propósito, para que corra con `node` tal cual,
+ * sin necesitar TypeScript.
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";

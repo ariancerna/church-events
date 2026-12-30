@@ -34,14 +34,14 @@ export function enforceRateLimit(
 }
 
 /**
- * IP del visitante, tal y como la ve nginx.
+ * IP del visitante, tal y como la ve el proxy que está delante de la app.
  *
  * El orden importa y es al revés de lo que parece intuitivo:
  *
- *  - `X-Real-IP` la pone nginx con `$remote_addr` (ver `nginx/conf.d/`), que
- *    SOBRESCRIBE lo que mande el cliente. No se puede falsear desde fuera.
- *  - `X-Forwarded-For` se construye con `$proxy_add_x_forwarded_for`, que
- *    AÑADE al valor que traía la petición. Su primera entrada es, por tanto,
+ *  - `X-Real-IP` la pone el proxy SOBRESCRIBIENDO lo que mande el cliente, así
+ *    que no se puede falsear desde fuera.
+ *  - `X-Forwarded-For` puede construirse AÑADIENDO al valor que traía la
+ *    petición. Su primera entrada es, por tanto,
  *    texto que eligió quien llama: leerla permitiría inventarse una IP nueva en
  *    cada petición y saltarse el limitador entero. De ahí se toma la ÚLTIMA
  *    entrada, que es la que puso el proxy.

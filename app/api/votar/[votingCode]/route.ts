@@ -25,7 +25,7 @@ export async function POST(request: Request, { params }: Params) {
     const { votingCode } = await params;
 
     // OJO con este número: en un campamento vota todo el mundo a la vez desde
-    // el mismo WiFi, así que para nginx son cientos de peticiones de UNA sola
+    // el mismo WiFi, así que para el servidor son cientos de peticiones de UNA sola
     // IP. Un tope bajo aquí no frena a un abusador, deja fuera a la mitad de la
     // congregación justo en el momento en que la encuesta importa. Lo que evita
     // el voto repetido de verdad es el `voterToken` (@@unique en Vote); esto es

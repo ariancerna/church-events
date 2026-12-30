@@ -13,12 +13,12 @@ import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 const headers = (values: Record<string, string>) => new Headers(values);
 
 describe("de quién es la petición", () => {
-  it("se queda con X-Real-IP, que la pone nginx", () => {
+  it("se queda con X-Real-IP, que la pone el proxy", () => {
     expect(clientIp(headers({ "x-real-ip": "203.0.113.7" }))).toBe("203.0.113.7");
   });
 
   it("NO se cree la IP que se inventa quien llama", () => {
-    // nginx AÑADE al X-Forwarded-For que traiga la petición, así que la primera
+    // Un proxy puede AÑADIR al X-Forwarded-For que traiga la petición: la primera
     // entrada la eligió el cliente. Aquí dice ser 1.2.3.4 y no lo es.
     const ip = clientIp(
       headers({

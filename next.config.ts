@@ -1,14 +1,24 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // "standalone" produce un build mínimo que la imagen Docker copia tal cual.
-  // Solo se activa dentro del Dockerfile (que define BUILD_STANDALONE=1); en
-  // local se deja apagado para que `npm start` funcione con `next start`.
-  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
 
   async headers() {
     return [
+      {
+        // Cabeceras de seguridad para toda la app. Antes las ponía el proxy que
+        // había delante; ahora no hay ninguno, así que las pone Next.
+        source: "/:path*",
+        headers: [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
       {
         // El service worker no puede quedarse cacheado: si el navegador sirve
         // una copia vieja de /sw.js, la app se queda con reglas antiguas y no

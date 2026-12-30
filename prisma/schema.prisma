@@ -322,7 +322,7 @@ model Photo {
   id           String   @id @default(cuid())
   group        Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   groupId      String
-  // Dónde está el archivo: "local" (volumen de la VPS) o "s3" (R2/B2).
+  // Dónde está el archivo: "local" (disco) o "s3" (R2/B2).
   provider     String
   // Ruta dentro del volumen o clave dentro del bucket.
   storageKey   String

@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: Params) {
     // Freno contra abuso. Va por IP y en un campamento todos comparten el WiFi,
     // así que el tope tiene que dar para que un grupo entero suba sus fotos a la
     // vez sin toparse con un 429. Se queda alto pero acotado porque cada archivo
-    // llega hasta 10 MB y el límite real es el disco de la VPS.
+    // llega hasta 10 MB y el almacenamiento no es infinito.
     enforceRateLimit(`foto:${clientIp(request.headers)}`, {
       limit: 120,
       windowMs: 5 * 60_000,

@@ -8,11 +8,9 @@ build
 *.log
 npm-debug.log*
 .DS_Store
-certbot/
-nginx/ssl/
 uploads/
 
-# Guía de despliegue específica de nuestro VPS: se queda en local, no en el repo.
+# Notas del servidor anterior: si las conservas, se quedan en local, no en el repo.
 DEPLOY-WINDOWS-SERVER.md
 
 # Artefactos de compilacion de TypeScript

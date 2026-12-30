@@ -8,10 +8,10 @@ import { newToken } from "@/lib/tokens";
 /**
  * Almacenamiento de fotos con dos modos, elegidos por variables de entorno:
  *
- *   - Sin credenciales S3  -> "local": los archivos van a UPLOADS_DIR, que en
- *     Docker es un volumen persistente. Funciona sin abrir ninguna cuenta.
+ *   - Sin credenciales S3  -> "local": los archivos van a UPLOADS_DIR, en el
+ *     disco. Funciona sin abrir ninguna cuenta; pensado para desarrollo.
  *   - Con credenciales S3  -> "s3": Cloudflare R2, Backblaze B2 o cualquier
- *     servicio compatible con S3. No ocupa disco de la VPS.
+ *     servicio compatible con S3. No ocupa disco del servidor.
  *
  * Para migrar de uno a otro basta con rellenar el .env: cada foto recuerda en
  * qué proveedor quedó guardada, así que las viejas se siguen sirviendo bien.
