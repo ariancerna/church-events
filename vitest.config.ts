@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Las que necesitan un Postgres van aparte: `npm run test:db`.
+    exclude: ["tests/db/**", "node_modules/**"],
     // next-auth importa "next/server" sin extensión y Node no lo resuelve por su
     // cuenta. Pasándolo por Vite sí, y así el login se prueba con el Auth.js real.
     server: { deps: { inline: ["next-auth"] } },

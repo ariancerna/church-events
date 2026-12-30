@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Role } from "@prisma/client";
 
 import { auth } from "@/auth";
@@ -22,11 +23,13 @@ export type SessionUser = {
  *
  * Por eso el rol sale SIEMPRE de la base y no del token. Es una consulta por
  * petición, que a esta escala no se nota y compra que echar a alguien surta
- * efecto de inmediato.
+ * efecto de inmediato. `cache` hace que sea una de verdad: el layout y la página
+ * preguntan los dos, y sin él se consultaba dos veces. Se olvida al terminar la
+ * petición, así que la siguiente vuelve a mirar la base.
  *
  * Devuelve null si no hay sesión, si el usuario ya no existe o si está inactivo.
  */
-export async function currentUser(): Promise<SessionUser | null> {
+export const currentUser = cache(async function currentUser(): Promise<SessionUser | null> {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
@@ -43,4 +46,4 @@ export async function currentUser(): Promise<SessionUser | null> {
     username: user.username,
     role: user.role,
   };
-}
+});

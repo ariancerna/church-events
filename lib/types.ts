@@ -14,6 +14,8 @@ export type MemberDTO = {
   notes: string | null;
   checkedIn: boolean;
   checkedInAt: string | null;
+  /** Para saber cuál de dos copias del mismo integrante es la más reciente. */
+  updatedAt: string;
 };
 
 export type GroupSummary = {

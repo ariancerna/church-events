@@ -7,6 +7,19 @@ type CountableMember = {
   checkedIn?: boolean;
 };
 
+/** Lo que hay que contar de un grupo para sacar su resumen. */
+export type MemberTotals = {
+  paid: number;
+  partial: number;
+  unpaid: number;
+  collected: number;
+  checkedIn: number;
+};
+
+export function emptyTotals(): MemberTotals {
+  return { paid: 0, partial: 0, unpaid: 0, collected: 0, checkedIn: 0 };
+}
+
 /**
  * Calcula el resumen de un conjunto de integrantes.
  * `feeAmount` es el costo por persona del evento; si es null no se puede
@@ -16,21 +29,30 @@ export function computeStats(
   members: CountableMember[],
   feeAmount: number | null,
 ): Stats {
-  let paid = 0;
-  let partial = 0;
-  let unpaid = 0;
-  let collected = 0;
-  let checkedIn = 0;
+  const totals = emptyTotals();
 
   for (const m of members) {
-    if (m.paymentStatus === "PAID") paid++;
-    else if (m.paymentStatus === "PARTIAL") partial++;
-    else unpaid++;
-    collected += m.amountPaid;
-    if (m.checkedIn) checkedIn++;
+    if (m.paymentStatus === "PAID") totals.paid++;
+    else if (m.paymentStatus === "PARTIAL") totals.partial++;
+    else totals.unpaid++;
+    totals.collected += m.amountPaid;
+    if (m.checkedIn) totals.checkedIn++;
   }
 
-  const totalMembers = members.length;
+  return statsFromTotals(totals, feeAmount);
+}
+
+/**
+ * El mismo resumen a partir de totales ya contados, por ejemplo por Postgres
+ * (ver lib/member-totals.ts). Las fórmulas viven solo aquí, así que da igual
+ * quién haya contado: el resultado es el mismo. Sin totales, el grupo está vacío.
+ */
+export function statsFromTotals(
+  totals: MemberTotals | undefined,
+  feeAmount: number | null,
+): Stats {
+  const { paid, partial, unpaid, collected, checkedIn } = totals ?? emptyTotals();
+  const totalMembers = paid + partial + unpaid;
   const expected = feeAmount != null ? feeAmount * totalMembers : null;
 
   return {

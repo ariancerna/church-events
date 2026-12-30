@@ -1,90 +1,27 @@
 import "server-only";
+import { cache } from "react";
 
+import { getTotalsByGroup } from "@/lib/member-totals";
+import { memberSelect, toMemberDTO } from "@/lib/members";
 import { prisma } from "@/lib/prisma";
-import { computeStats, sumStats } from "@/lib/stats";
+import { computeStats, statsFromTotals, sumStats } from "@/lib/stats";
 import type {
   EventSummary,
   GroupDetail,
   GroupSummary,
   LeaderOption,
-  MemberDTO,
   PaymentLogEntry,
   PhotoDTO,
   PollDTO,
 } from "@/lib/types";
 
 /** Prisma devuelve Decimal; los Client Components necesitan number. */
-function toNum(value: unknown): number {
-  if (value == null) return 0;
-  return Number(value);
-}
 function toNumOrNull(value: unknown): number | null {
   if (value == null) return null;
   return Number(value);
 }
 function toIso(date: Date | null): string | null {
   return date ? date.toISOString() : null;
-}
-
-const memberSelect = {
-  id: true,
-  name: true,
-  phone: true,
-  emergencyContactName: true,
-  emergencyContactPhone: true,
-  paymentStatus: true,
-  amountPaid: true,
-  notes: true,
-  checkedIn: true,
-  checkedInAt: true,
-} as const;
-
-/** Lo mínimo para calcular estadísticas de un conjunto de integrantes. */
-const countableSelect = {
-  paymentStatus: true,
-  amountPaid: true,
-  checkedIn: true,
-} as const;
-
-type RawMember = {
-  id: string;
-  name: string;
-  phone: string | null;
-  emergencyContactName: string | null;
-  emergencyContactPhone: string | null;
-  paymentStatus: MemberDTO["paymentStatus"];
-  amountPaid: unknown;
-  notes: string | null;
-  checkedIn: boolean;
-  checkedInAt: Date | null;
-};
-
-function toMemberDTO(m: RawMember): MemberDTO {
-  return {
-    id: m.id,
-    name: m.name,
-    phone: m.phone,
-    emergencyContactName: m.emergencyContactName,
-    emergencyContactPhone: m.emergencyContactPhone,
-    paymentStatus: m.paymentStatus,
-    amountPaid: toNum(m.amountPaid),
-    notes: m.notes,
-    checkedIn: m.checkedIn,
-    checkedInAt: toIso(m.checkedInAt),
-  };
-}
-
-type Countable = { paymentStatus: MemberDTO["paymentStatus"]; amountPaid: unknown; checkedIn: boolean };
-
-function statsOf(members: Countable[], fee: number | null) {
-  return computeStats(
-    members.map((m) => ({
-      paymentStatus: m.paymentStatus,
-      amountPaid: toNum(m.amountPaid),
-      checkedIn: m.checkedIn,
-    })),
-    fee,
-  );
 }
 
 // --- Eventos ----------------------------------------------------------------
@@ -99,20 +36,23 @@ export type EventFilters = {
 export async function getEventSummaries(
   filters: EventFilters = {},
 ): Promise<EventSummary[]> {
-  const events = await prisma.event.findMany({
-    where: {
-      ...(filters.includeArchived ? {} : { isArchived: false }),
-      ...(filters.eventType ? { eventType: filters.eventType } : {}),
-    },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    include: {
-      groups: { include: { members: { select: countableSelect } } },
-    },
-  });
+  const where = {
+    ...(filters.includeArchived ? {} : { isArchived: false }),
+    ...(filters.eventType ? { eventType: filters.eventType } : {}),
+  };
+
+  const [events, totals] = await Promise.all([
+    prisma.event.findMany({
+      where,
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      include: { groups: { select: { id: true } } },
+    }),
+    getTotalsByGroup({ group: { event: where } }),
+  ]);
 
   return events.map((event) => {
     const fee = toNumOrNull(event.feeAmount);
-    const perGroup = event.groups.map((g) => statsOf(g.members, fee));
+    const perGroup = event.groups.map((g) => statsFromTotals(totals.get(g.id), fee));
     return {
       id: event.id,
       name: event.name,
@@ -141,18 +81,18 @@ export async function getEventTypes(): Promise<string[]> {
 }
 
 export async function getEventDetail(eventId: string) {
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
-    include: {
-      groups: {
-        orderBy: { createdAt: "asc" },
-        include: {
-          leader: { select: { id: true, name: true } },
-          members: { select: countableSelect },
+  const [event, totals] = await Promise.all([
+    prisma.event.findUnique({
+      where: { id: eventId },
+      include: {
+        groups: {
+          orderBy: { createdAt: "asc" },
+          include: { leader: { select: { id: true, name: true } } },
         },
       },
-    },
-  });
+    }),
+    getTotalsByGroup({ group: { eventId } }),
+  ]);
   if (!event) return null;
 
   const fee = toNumOrNull(event.feeAmount);
@@ -165,7 +105,7 @@ export async function getEventDetail(eventId: string) {
     leaderName: g.leader?.name ?? null,
     eventId: event.id,
     eventName: event.name,
-    stats: statsOf(g.members, fee),
+    stats: statsFromTotals(totals.get(g.id), fee),
   }));
 
   return {
@@ -189,9 +129,22 @@ export async function getEventDetail(eventId: string) {
 // --- Encuestas --------------------------------------------------------------
 
 export async function getEventPolls(eventId: string): Promise<PollDTO[]> {
+  return loadPolls(eventId);
+}
+
+/** Una sola encuesta, con su marcador al día. Null si ya no existe. */
+export async function getPoll(
+  eventId: string,
+  pollId: string,
+): Promise<PollDTO | null> {
+  const [poll] = await loadPolls(eventId, pollId);
+  return poll ?? null;
+}
+
+async function loadPolls(eventId: string, pollId?: string): Promise<PollDTO[]> {
   const [polls, groups] = await Promise.all([
     prisma.poll.findMany({
-      where: { eventId },
+      where: { eventId, ...(pollId ? { id: pollId } : {}) },
       orderBy: { createdAt: "asc" },
       select: { id: true, question: true, isActive: true, votingCode: true },
     }),
@@ -315,7 +268,16 @@ export async function getPollResults(
 
 // --- Grupos -----------------------------------------------------------------
 
-export async function getGroupDetail(groupId: string): Promise<GroupDetail | null> {
+/**
+ * Todo lo que muestra la pantalla de un grupo.
+ *
+ * Va con `cache` porque la página lo necesita para el enlace de "volver" y la
+ * vista para pintarlo: así las dos comparten una sola consulta. Solo dura lo que
+ * dura esa petición, nunca se comparte entre personas.
+ */
+export const getGroupDetail = cache(async function getGroupDetail(
+  groupId: string,
+): Promise<GroupDetail | null> {
   const group = await prisma.group.findUnique({
     where: { id: groupId },
     include: {
@@ -353,7 +315,7 @@ export async function getGroupDetail(groupId: string): Promise<GroupDetail | nul
     photos,
     stats: computeStats(members, fee),
   };
-}
+});
 
 /** Nombres + qrToken de un grupo, para la hoja imprimible de códigos QR. */
 export async function getGroupQrData(groupId: string) {
@@ -372,36 +334,12 @@ export async function getGroupQrData(groupId: string) {
   return group;
 }
 
-/** Grupos asignados a un líder concreto. */
-export async function getGroupsForLeader(leaderId: string): Promise<GroupSummary[]> {
-  const groups = await prisma.group.findMany({
-    where: { leaderId },
-    orderBy: { createdAt: "asc" },
-    include: {
-      event: true,
-      members: { select: countableSelect },
-    },
-  });
-
-  return groups.map((g) => ({
-    id: g.id,
-    name: g.name,
-    mission: g.mission,
-    leaderId: g.leaderId,
-    leaderName: null,
-    eventId: g.eventId,
-    eventName: g.event.name,
-    stats: statsOf(g.members, toNumOrNull(g.event.feeAmount)),
-  }));
-}
-
 /**
  * Lo que ve el líder al entrar: sus grupos ordenados por evento.
  *
- * Va aparte de `getGroupsForLeader` porque el panel necesita el evento como
- * cabecera —fecha y link a la página pública con la lista de qué llevar—, y
- * `GroupSummary` solo carga el nombre. Un líder tiene un puñado de grupos, así
- * que agrupar en memoria sale más barato que una segunda consulta.
+ * El panel necesita el evento como cabecera —fecha y link a la página pública
+ * con la lista de qué llevar—, y `GroupSummary` solo carga el nombre. Un líder
+ * tiene un puñado de grupos, así que juntarlos por evento se hace en memoria.
  */
 export type LeaderEvent = {
   id: string;
@@ -414,14 +352,14 @@ export type LeaderEvent = {
 export async function getEventsForLeader(
   leaderId: string,
 ): Promise<LeaderEvent[]> {
-  const groups = await prisma.group.findMany({
-    where: { leaderId },
-    orderBy: [{ event: { date: "asc" } }, { createdAt: "asc" }],
-    include: {
-      event: true,
-      members: { select: countableSelect },
-    },
-  });
+  const [groups, totals] = await Promise.all([
+    prisma.group.findMany({
+      where: { leaderId },
+      orderBy: [{ event: { date: "asc" } }, { createdAt: "asc" }],
+      include: { event: true },
+    }),
+    getTotalsByGroup({ group: { leaderId } }),
+  ]);
 
   const events = new Map<string, LeaderEvent>();
 
@@ -446,7 +384,7 @@ export async function getEventsForLeader(
       leaderName: null,
       eventId: g.eventId,
       eventName: g.event.name,
-      stats: statsOf(g.members, toNumOrNull(g.event.feeAmount)),
+      stats: statsFromTotals(totals.get(g.id), toNumOrNull(g.event.feeAmount)),
     });
   }
 
@@ -455,14 +393,16 @@ export async function getEventsForLeader(
 
 /** Todos los grupos de todos los eventos (admin y pastor). */
 export async function getAllGroupSummaries(): Promise<GroupSummary[]> {
-  const groups = await prisma.group.findMany({
-    orderBy: [{ event: { createdAt: "desc" } }, { createdAt: "asc" }],
-    include: {
-      event: true,
-      leader: { select: { id: true, name: true } },
-      members: { select: countableSelect },
-    },
-  });
+  const [groups, totals] = await Promise.all([
+    prisma.group.findMany({
+      orderBy: [{ event: { createdAt: "desc" } }, { createdAt: "asc" }],
+      include: {
+        event: true,
+        leader: { select: { id: true, name: true } },
+      },
+    }),
+    getTotalsByGroup({}),
+  ]);
 
   return groups.map((g) => ({
     id: g.id,
@@ -472,7 +412,7 @@ export async function getAllGroupSummaries(): Promise<GroupSummary[]> {
     leaderName: g.leader?.name ?? null,
     eventId: g.eventId,
     eventName: g.event.name,
-    stats: statsOf(g.members, toNumOrNull(g.event.feeAmount)),
+    stats: statsFromTotals(totals.get(g.id), toNumOrNull(g.event.feeAmount)),
   }));
 }
 
