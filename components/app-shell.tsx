@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { CrownMark } from "@/components/logo";
+import { NavigationSkeleton } from "@/components/navigation-skeleton";
 import { InstallButton } from "@/components/pwa";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { signOutAction } from "@/app/actions/auth";
@@ -179,6 +180,7 @@ export function AppShell({ user, home, nav, children }: Props) {
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">{children}</main>
+      <NavigationSkeleton />
     </div>
   );
 }
