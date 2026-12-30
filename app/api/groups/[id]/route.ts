@@ -1,5 +1,6 @@
 import { HttpError, handleApi, requireGroupAccess, requireManager } from "@/lib/guards";
 import { assertValidLeader } from "@/lib/leaders";
+import { recordCascadeDeletion } from "@/lib/payment-log";
 import { canManage } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { groupUpdateSchema, parseBody, readJson } from "@/lib/validation";
@@ -41,7 +42,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
 export async function DELETE(_request: Request, { params }: Params) {
   return handleApi(async () => {
-    await requireManager();
+    const user = await requireManager();
     const { id } = await params;
 
     const exists = await prisma.group.findUnique({
@@ -50,8 +51,12 @@ export async function DELETE(_request: Request, { params }: Params) {
     });
     if (!exists) throw new HttpError(404, "El grupo no existe.");
 
-    // onDelete: Cascade -> también se borran sus integrantes.
-    await prisma.group.delete({ where: { id } });
+    // onDelete: Cascade -> también se borran sus integrantes, y con ellos sus
+    // pagos: cada uno deja su línea en la bitácora antes de irse.
+    await prisma.$transaction(async (tx) => {
+      await recordCascadeDeletion(tx, user, { groupId: id });
+      await tx.group.delete({ where: { id } });
+    });
     return { ok: true };
   });
 }

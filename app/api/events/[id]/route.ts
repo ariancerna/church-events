@@ -1,4 +1,5 @@
 import { HttpError, handleApi, requireManager } from "@/lib/guards";
+import { recordCascadeDeletion } from "@/lib/payment-log";
 import { prisma } from "@/lib/prisma";
 import { eventUpdateSchema, parseBody, readJson } from "@/lib/validation";
 
@@ -34,7 +35,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
 export async function DELETE(_request: Request, { params }: Params) {
   return handleApi(async () => {
-    await requireManager();
+    const user = await requireManager();
     const { id } = await params;
 
     const exists = await prisma.event.findUnique({
@@ -43,8 +44,12 @@ export async function DELETE(_request: Request, { params }: Params) {
     });
     if (!exists) throw new HttpError(404, "El evento no existe.");
 
-    // El schema tiene onDelete: Cascade -> se borran grupos e integrantes.
-    await prisma.event.delete({ where: { id } });
+    // El schema tiene onDelete: Cascade -> se borran grupos e integrantes. Cada
+    // integrante deja su línea en la bitácora de pagos antes de irse.
+    await prisma.$transaction(async (tx) => {
+      await recordCascadeDeletion(tx, user, { eventId: id });
+      await tx.event.delete({ where: { id } });
+    });
     return { ok: true };
   });
 }

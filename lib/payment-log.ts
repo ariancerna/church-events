@@ -52,35 +52,118 @@ export function sameMoney(a: number, b: number): boolean {
  */
 export async function recordPaymentChange(
   tx: Prisma.TransactionClient,
-  params: {
-    actor: SessionUser;
-    member: MemberContext;
-    action: "UPDATE" | "DELETE";
-    before: PaymentSnapshot;
-    after: PaymentSnapshot | null;
-  },
+  change: PaymentChange,
 ) {
-  const { actor, member, action, before, after } = params;
+  await tx.paymentLog.create({ data: logEntry(change) });
+}
 
-  await tx.paymentLog.create({
-    data: {
-      actorId: actor.id,
-      actorName: actor.name ?? actor.username,
-      actorUsername: actor.username,
-      actorRole: actor.role,
+type PaymentChange = {
+  actor: SessionUser;
+  member: MemberContext;
+  action: "UPDATE" | "DELETE";
+  before: PaymentSnapshot;
+  after: PaymentSnapshot | null;
+};
 
-      memberId: member.id,
-      memberName: member.name,
-      groupId: member.groupId,
-      groupName: member.groupName,
-      eventId: member.eventId,
-      eventName: member.eventName,
+function logEntry({ actor, member, action, before, after }: PaymentChange) {
+  return {
+    actorId: actor.id,
+    actorName: actor.name ?? actor.username,
+    actorUsername: actor.username,
+    actorRole: actor.role,
 
-      action,
-      previousStatus: before.status,
-      previousAmount: before.amount,
-      newStatus: after?.status ?? null,
-      newAmount: after?.amount ?? null,
+    memberId: member.id,
+    memberName: member.name,
+    groupId: member.groupId,
+    groupName: member.groupName,
+    eventId: member.eventId,
+    eventName: member.eventName,
+
+    action,
+    previousStatus: before.status,
+    previousAmount: before.amount,
+    newStatus: after?.status ?? null,
+    newAmount: after?.amount ?? null,
+  };
+}
+
+/**
+ * Lee el pago de un integrante y lo deja bloqueado hasta que termine la
+ * transacción. El "antes" de la bitácora tiene que salir de aquí: si dos
+ * personas cambian el mismo pago a la vez, la segunda espera y ve lo que dejó
+ * la primera. Leyéndolo fuera, las dos líneas dirían partir del mismo monto.
+ *
+ * Devuelve null si el integrante ya no existe.
+ */
+export async function lockMemberPayment(
+  tx: Prisma.TransactionClient,
+  memberId: string,
+): Promise<(PaymentSnapshot & { name: string }) | null> {
+  const [row] = await tx.$queryRaw<
+    { name: string; paymentStatus: PaymentStatus; amountPaid: Prisma.Decimal }[]
+  >`SELECT "name", "paymentStatus", "amountPaid" FROM "Member" WHERE "id" = ${memberId} FOR UPDATE`;
+
+  if (!row) return null;
+  return {
+    name: row.name,
+    status: row.paymentStatus,
+    amount: Number(row.amountPaid),
+  };
+}
+
+/**
+ * Deja una línea por cada integrante que va a desaparecer al borrar su grupo o
+ * su evento. Postgres los borra en cascada sin pasar por la app, así que sin
+ * esto era la única forma de quitar un pago sin dejar rastro.
+ *
+ * Bloquea de arriba abajo (evento, grupos, integrantes) para que nadie pueda
+ * inscribir ni cobrar a alguien entre que se anota y se borra. El borrado tiene
+ * que ir después, en la misma transacción.
+ */
+export async function recordCascadeDeletion(
+  tx: Prisma.TransactionClient,
+  actor: SessionUser,
+  target: { eventId: string } | { groupId: string },
+) {
+  if ("eventId" in target) {
+    await tx.$queryRaw`SELECT "id" FROM "Event" WHERE "id" = ${target.eventId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Group" WHERE "eventId" = ${target.eventId} ORDER BY "id" FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Member" WHERE "groupId" IN (SELECT "id" FROM "Group" WHERE "eventId" = ${target.eventId}) ORDER BY "id" FOR UPDATE`;
+  } else {
+    await tx.$queryRaw`SELECT "id" FROM "Group" WHERE "id" = ${target.groupId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "Member" WHERE "groupId" = ${target.groupId} ORDER BY "id" FOR UPDATE`;
+  }
+
+  const members = await tx.member.findMany({
+    where: "eventId" in target ? { group: { eventId: target.eventId } } : target,
+    orderBy: [{ groupId: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      paymentStatus: true,
+      amountPaid: true,
+      group: {
+        select: { id: true, name: true, event: { select: { id: true, name: true } } },
+      },
     },
+  });
+
+  await tx.paymentLog.createMany({
+    data: members.map((m) =>
+      logEntry({
+        actor,
+        member: {
+          id: m.id,
+          name: m.name,
+          groupId: m.group.id,
+          groupName: m.group.name,
+          eventId: m.group.event.id,
+          eventName: m.group.event.name,
+        },
+        action: "DELETE",
+        before: { status: m.paymentStatus, amount: Number(m.amountPaid) },
+        after: null,
+      }),
+    ),
   });
 }
