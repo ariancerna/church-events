@@ -26,8 +26,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     orientation: "portrait",
     // Color del fondo mientras arranca, y de la barra de estado.
-    background_color: "#f5f7f4",
-    theme_color: "#1b6b32",
+    background_color: "#f6f8fb",
+    theme_color: "#2a6199",
     categories: ["productivity", "utilities"],
     icons: [
       {
@@ -45,7 +45,7 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         // "maskable": Android recorta el icono a la forma de su launcher
         // (círculo, cuadrado redondeado…). Esta versión trae la corona sobre
-        // el verde de marca y con margen, para que nunca se corte.
+        // el azul de la iglesia y con margen, para que nunca se corte.
         src: "/icons/maskable-512.png",
         sizes: "512x512",
         type: "image/png",
