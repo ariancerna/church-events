@@ -21,7 +21,7 @@ export function ThemeToggle() {
 
   return (
     <div
-      className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5"
+      className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-0.5"
       role="group"
       aria-label="Tonalidad de la aplicación"
     >
@@ -35,10 +35,10 @@ export function ThemeToggle() {
             aria-label={`Tonalidad ${label.toLowerCase()}`}
             aria-pressed={active}
             title={label}
-            className={`flex h-8 w-9 items-center justify-center rounded-md transition ${
+            className={`flex h-8 w-9 items-center justify-center rounded-full transition ${
               active
-                ? "bg-brand text-brand-fg"
-                : "text-muted hover:bg-surface hover:text-fg"
+                ? "bg-line-strong text-fg"
+                : "text-muted hover:bg-surface-2 hover:text-fg"
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />

@@ -93,7 +93,7 @@ export async function EventDetailView({
       </div>
 
       {/* --- Información pública y qué llevar --- */}
-      <div className="mb-8 grid gap-4 lg:grid-cols-2">
+      <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="card p-5">
           <h3 className="mb-1 flex items-center gap-2 font-semibold">
             <Share2 className="h-4 w-4 text-muted" aria-hidden="true" />
@@ -140,7 +140,7 @@ export async function EventDetailView({
           }
         />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {groups.map((group) => (
             <li key={group.id}>
               <GroupCard

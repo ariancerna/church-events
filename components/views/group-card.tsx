@@ -49,7 +49,7 @@ export function GroupCard({
         </div>
         <div>
           <dt className="text-xs text-muted">Pagaron</dt>
-          <dd className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <dd className="text-lg font-bold tabular-nums text-ok">
             {group.stats.paid}
           </dd>
         </div>
@@ -78,7 +78,7 @@ export function GroupCard({
         ) : null}
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 pt-1">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-1">
         <Link href={href} className="btn-secondary btn-sm">
           Ver integrantes
         </Link>

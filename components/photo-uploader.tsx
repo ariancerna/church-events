@@ -88,6 +88,7 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
       <input
         ref={inputRef}
         id="photo-input"
+        aria-label="Elegir fotos"
         type="file"
         accept="image/*"
         multiple
@@ -117,8 +118,8 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
           role="status"
           className={`mt-3 flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ring-1 ring-inset ${
             status.type === "ok"
-              ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300"
-              : "bg-rose-500/10 text-rose-700 ring-rose-500/30 dark:text-rose-300"
+              ? "bg-emerald-500/10 text-ok ring-emerald-500/30"
+              : "bg-red-500/10 text-bad ring-red-500/30"
           }`}
         >
           {status.type === "ok" ? (

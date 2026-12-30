@@ -58,7 +58,7 @@ export function ArchiveButton({
         {busy ? "Guardando…" : isArchived ? "Desarchivar" : "Archivar"}
       </button>
       {error ? (
-        <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
+        <span className="text-xs font-medium text-bad">
           {error}
         </span>
       ) : null}

@@ -68,7 +68,7 @@ export function MissionEditor({
         </button>
       </div>
       {error ? (
-        <p className="mt-2 text-sm font-medium text-rose-600 dark:text-rose-400">
+        <p className="mt-2 text-sm font-medium text-bad">
           {error}
         </p>
       ) : null}

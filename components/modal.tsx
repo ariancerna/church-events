@@ -63,7 +63,7 @@ export function FormError({ message }: { message: string | null }) {
   return (
     <p
       role="alert"
-      className="flex items-start gap-2 rounded-lg bg-rose-500/10 px-3 py-2.5 text-sm font-medium text-rose-700 ring-1 ring-inset ring-rose-500/30 dark:text-rose-300"
+      className="flex items-start gap-2 rounded-lg bg-red-500/10 px-3 py-2.5 text-sm font-medium text-bad ring-1 ring-inset ring-red-500/30"
     >
       <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       {message}

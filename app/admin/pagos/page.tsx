@@ -133,7 +133,7 @@ function FilterChip({
       href={href}
       className={`chip ring-1 transition ${
         active
-          ? "bg-brand/10 text-brand ring-brand/30"
+          ? "bg-accent/12 text-brand ring-accent/30"
           : "bg-surface-2 text-muted ring-line hover:text-fg"
       }`}
     >
@@ -158,7 +158,7 @@ function LogEntry({ entry }: { entry: PaymentLogEntry }) {
           </p>
         </div>
         {entry.action === "DELETE" ? (
-          <span className="chip bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:text-rose-300">
+          <span className="chip bg-red-500/12 text-bad ring-red-500/30">
             integrante eliminado
           </span>
         ) : (
@@ -172,7 +172,7 @@ function LogEntry({ entry }: { entry: PaymentLogEntry }) {
         <Amount value={entry.previousAmount} status={entry.previousStatus} />
         <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
         {entry.action === "DELETE" ? (
-          <span className="font-medium text-rose-600 dark:text-rose-400">
+          <span className="font-medium text-bad">
             eliminado
           </span>
         ) : (

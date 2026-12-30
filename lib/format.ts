@@ -38,9 +38,9 @@ export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
 
 /** Clases de color del "chip" de estado de pago (funcionan en claro y oscuro). */
 export const PAYMENT_CHIP: Record<PaymentStatus, string> = {
-  PAID: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-emerald-500/30",
-  PARTIAL: "bg-amber-500/12 text-amber-700 dark:text-amber-300 ring-amber-500/30",
-  UNPAID: "bg-rose-500/12 text-rose-700 dark:text-rose-300 ring-rose-500/30",
+  PAID: "bg-emerald-500/12 text-ok ring-emerald-500/30",
+  PARTIAL: "bg-amber-500/12 text-warn ring-amber-500/30",
+  UNPAID: "bg-red-500/12 text-bad ring-red-500/30",
 };
 
 export function percent(part: number, total: number): number {

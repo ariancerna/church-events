@@ -7,37 +7,53 @@
    Paleta. Las dos tonalidades se definen aquí y TODO lo demás usa estas
    variables, así que cambiar los colores de la app es cambiar este bloque.
 --------------------------------------------------------------------------- */
-/* El verde y el oro salen del logo de la iglesia (muestreados del original).
-   En modo oscuro el verde se aclara y el texto del botón pasa a verde muy
-   oscuro, para que el contraste siga siendo cómodo de leer. */
+/* Son los mismos tonos de jesucristofuentedevida.org, sacados de su hoja de
+   estilos: la escala de azules (brand) y la de grises azulados (ink). El dorado
+   no está aquí a propósito: es solo de la corona, que es una imagen.
+
+   Todos los pares de texto y fondo cumplen WCAG AA (4.5:1). Si cambias alguno,
+   compruébalo: --accent, por ejemplo, no llega como texto sobre fondo claro. */
 :root {
   color-scheme: light;
-  --bg: #f5f7f4;
+  --bg: #f6f8fb;
   --surface: #ffffff;
-  --surface-2: #f4f7f3;
-  --line: #e2e8e0;
-  --fg: #10180f;
-  --muted: #5d6b5c;
-  --brand: #1b6b32;
-  --brand-hover: #145226;
-  --brand-fg: #ffffff;
-  --gold: #b8912c;
-  --ring: #1b6b32;
+  --surface-2: #eef1f6;
+  --line: #e0e5ee;
+  /* Borde de los botones secundarios y de las tarjetas al pasar el puntero. */
+  --line-strong: #c7cfde;
+  /* Borde de las casillas: más marcado que en la web, para que se distingan. */
+  --field-line: #7e89a2;
+  --fg: #141a29;
+  --muted: #48526b;
+  /* Enlaces, iconos y texto destacado. */
+  --brand: #2a6199;
+  --brand-hover: #254f7c;
+  /* Barras, tintes, gráficos y foco. Nunca texto. */
+  --accent: #4a90e2;
+  /* Estados: pagado o correcto, parcial o aviso, sin pagar o error. */
+  --ok: #047857;
+  --warn: #a84a08;
+  --bad: #b91c1c;
+  --shadow-card: 0 1px 2px #0a0e1a0d, 0 10px 30px -14px #0a0e1a24;
 }
 
 .dark {
   color-scheme: dark;
-  --bg: #0a0f0b;
-  --surface: #121a14;
-  --surface-2: #18211a;
-  --line: #26332a;
-  --fg: #e8f0e8;
-  --muted: #94a695;
-  --brand: #4fb06a;
-  --brand-hover: #6cc484;
-  --brand-fg: #08240f;
-  --gold: #d8b64a;
-  --ring: #4fb06a;
+  --bg: #0a0e1a;
+  --surface: #101523;
+  --surface-2: #1a2030;
+  --line: #202839;
+  --line-strong: #343d54;
+  --field-line: #66718c;
+  --fg: #eef1f6;
+  --muted: #96a1b8;
+  --brand: #9cc4ef;
+  --brand-hover: #c6dcf6;
+  --accent: #4a90e2;
+  --ok: #6ee7b7;
+  --warn: #fcd34d;
+  --bad: #fca5a5;
+  --shadow-card: none;
 }
 
 @theme inline {
@@ -45,15 +61,25 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-field-line: var(--field-line);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
-  --color-brand-fg: var(--brand-fg);
-  --color-gold: var(--gold);
+  --color-accent: var(--accent);
+  /* Relleno azul con letra blanca, igual en las dos tonalidades. */
+  --color-primary: #2a6199;
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+  /* Las dos fuentes las carga app/layout.tsx con next/font. */
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, sans-serif;
+    var(--font-manrope), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-sans);
 }
 
 @layer base {
@@ -62,7 +88,10 @@
   }
 
   body {
-    background-color: var(--bg);
+    /* El halo azul de arriba también es el de la web. */
+    background:
+      radial-gradient(42rem 22rem at 12% 0, #4a90e217, transparent 68%) no-repeat,
+      var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -70,8 +99,19 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: #4a90e240;
+  }
+
   *:focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -95,7 +135,8 @@
 --------------------------------------------------------------------------- */
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-surface;
+    @apply rounded-2xl border border-line bg-surface;
+    box-shadow: var(--shadow-card);
   }
 
   .label {
@@ -103,9 +144,9 @@
   }
 
   .input {
-    @apply w-full rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-fg
-           placeholder:text-muted/70 transition
-           focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30
+    @apply w-full rounded-xl border border-field-line bg-surface px-3.5 py-2.5 text-fg
+           placeholder:text-muted transition
+           focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40
            disabled:cursor-not-allowed disabled:opacity-60;
   }
 
@@ -115,28 +156,33 @@
   .btn-primary,
   .btn-secondary,
   .btn-danger {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5
            text-sm font-semibold transition active:scale-[0.98]
            disabled:pointer-events-none disabled:opacity-55;
   }
 
+  /* Azul con letra blanca en las dos tonalidades, como en la web. Allí el
+     degradado empieza un tono más claro, donde el blanco no llega a AA. */
   .btn-primary {
-    @apply bg-brand text-brand-fg hover:bg-brand-hover;
+    background: linear-gradient(#357abd, #2a6199);
+    @apply text-white;
+  }
+  .btn-primary:hover {
+    background: linear-gradient(#2a6199, #254f7c);
   }
 
   .btn-secondary {
-    @apply border border-line bg-surface text-fg hover:bg-surface-2;
+    @apply border border-line-strong bg-surface text-fg hover:bg-surface-2;
   }
 
   .btn-danger {
-    @apply border border-rose-500/40 bg-rose-500/10 text-rose-700
-           hover:bg-rose-500/20 dark:text-rose-300;
+    @apply border border-red-500/40 bg-red-500/10 text-bad hover:bg-red-500/20;
   }
 
   /* Va después a propósito: así gana sobre el tamaño base al combinar
      `btn-primary btn-sm`. */
   .btn-sm {
-    @apply min-h-9 px-3 text-xs;
+    @apply min-h-9 px-3.5 text-xs;
   }
 
   /* Botón cuadrado de solo icono, para los que van pegados a un dato (el +/−
@@ -151,7 +197,17 @@
   }
 
   .page-title {
-    @apply text-2xl font-bold tracking-tight sm:text-3xl;
+    @apply text-2xl font-bold sm:text-3xl;
+  }
+
+  /* Portadas. Encima va solo texto blanco puro. En oscuro termina en el azul
+     noche del fondo, como las portadas de la web. */
+  .brand-gradient {
+    background-image: linear-gradient(to bottom right, #357abd, #254f7c);
+    color: #fff;
+  }
+  .dark .brand-gradient {
+    background-image: linear-gradient(to bottom right, #2a6199, #254f7c 50%, #0a0e1a);
   }
 }
 

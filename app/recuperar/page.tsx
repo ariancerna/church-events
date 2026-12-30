@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { ChurchLogo } from "@/components/logo";
+import { ChurchBanner } from "@/components/logo";
 import { PasswordResetRequestForm } from "@/components/password-reset-request-form";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { APP_NAME, CHURCH_NAME } from "@/lib/branding";
+import { CHURCH_NAME } from "@/lib/branding";
 
 export const metadata: Metadata = {
   title: `Recuperar contraseña · ${CHURCH_NAME}`,
@@ -20,21 +20,15 @@ export default function RecoverPage() {
           <ThemeToggle />
         </div>
 
-        <div className="card p-6 shadow-sm sm:p-8">
-          <div className="mb-6 text-center">
-            <h1 className="sr-only">
-              {CHURCH_NAME} · {APP_NAME} · Recuperar contraseña
-            </h1>
-            <ChurchLogo className="mx-auto w-56" priority />
-            <p className="mt-4 text-sm font-bold uppercase tracking-wider text-brand">
-              Recuperar contraseña
-            </p>
-            <p className="mt-1 text-sm text-muted">
+        <div className="card overflow-hidden shadow-sm">
+          <ChurchBanner />
+          <div className="p-6 sm:p-8">
+            <h1 className="text-xl font-bold">Recuperar contraseña</h1>
+            <p className="mb-6 mt-1 text-sm text-muted">
               Avísale al administrador y te asignará una nueva
             </p>
+            <PasswordResetRequestForm />
           </div>
-
-          <PasswordResetRequestForm />
         </div>
 
         <p className="mt-6 text-center text-xs text-muted">

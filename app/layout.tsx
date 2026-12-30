@@ -1,8 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Manrope } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegistration } from "@/components/pwa";
 import { APP_NAME, APP_TITLE, CHURCH_NAME } from "@/lib/branding";
+
+// Las mismas dos fuentes de la web de la iglesia. next/font las descarga al
+// construir y las sirve desde la propia app: el navegador no llama a Google.
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage",
+});
 
 export const metadata: Metadata = {
   title: APP_TITLE,
@@ -35,8 +44,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   // Pinta la barra del navegador del celular acorde al tema activo.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f7f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0f0b" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f8fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0e1a" },
   ],
 };
 
@@ -46,7 +55,11 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: next-themes escribe la clase del tema en <html>
     // antes de hidratar, y sin esto React avisaría de un desajuste.
-    <html lang="es" suppressHydrationWarning>
+    <html
+      lang="es"
+      className={`${manrope.variable} ${bricolage.variable}`}
+      suppressHydrationWarning
+    >
       <body className="min-h-dvh bg-bg text-fg">
         <ThemeProvider>{children}</ThemeProvider>
         <ServiceWorkerRegistration />

@@ -169,7 +169,7 @@ function PollCard({
         <span
           className={`chip ${
             poll.isActive
-              ? "bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300"
+              ? "bg-emerald-500/12 text-ok ring-emerald-500/30"
               : "bg-surface-2 text-muted ring-line"
           }`}
         >
@@ -184,7 +184,7 @@ function PollCard({
               <div className="mb-1 flex items-center justify-between gap-3 text-sm">
                 <span className="flex min-w-0 items-center gap-1.5">
                   {index === 0 && r.votes > 0 ? (
-                    <Trophy className="h-4 w-4 shrink-0 text-gold" aria-label="En cabeza" />
+                    <Trophy className="h-4 w-4 shrink-0 text-brand" aria-label="En cabeza" />
                   ) : null}
                   <span className="truncate">{r.name}</span>
                 </span>
@@ -224,7 +224,7 @@ function PollCard({
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-line">
                 <div
-                  className="h-full rounded-full bg-brand transition-[width]"
+                  className="h-full rounded-full bg-accent transition-[width]"
                   style={{ width: `${r.percent}%` }}
                 />
               </div>
@@ -266,7 +266,7 @@ function PollCard({
       </a>
 
       {error ? (
-        <p className="mt-3 text-sm font-medium text-rose-600 dark:text-rose-400">
+        <p className="mt-3 text-sm font-medium text-bad">
           {error}
         </p>
       ) : null}

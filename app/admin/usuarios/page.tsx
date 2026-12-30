@@ -11,9 +11,9 @@ import { requirePageManager } from "@/lib/page-guards";
 import { ROLE_LABEL, canViewUserLog } from "@/lib/permissions";
 
 const ROLE_CHIP = {
-  ADMIN: "bg-indigo-500/12 text-indigo-700 ring-indigo-500/30 dark:text-indigo-300",
-  PASTOR: "bg-sky-500/12 text-sky-700 ring-sky-500/30 dark:text-sky-300",
-  LEADER: "bg-teal-500/12 text-teal-700 ring-teal-500/30 dark:text-teal-300",
+  ADMIN: "bg-primary text-white ring-primary",
+  PASTOR: "bg-accent/12 text-brand ring-accent/30",
+  LEADER: "bg-surface-2 text-fg ring-line",
 } as const;
 
 export default async function UsersPage() {
@@ -47,7 +47,7 @@ export default async function UsersPage() {
       {resetRequests.length > 0 ? (
         <section className="card mb-6 border-amber-500/40 p-4">
           <h2 className="flex items-center gap-2 font-semibold">
-            <KeyRound className="h-4 w-4 text-amber-600" aria-hidden="true" />
+            <KeyRound className="h-4 w-4 text-warn" aria-hidden="true" />
             Olvidaron su contraseña ({resetRequests.length})
           </h2>
           <p className="mt-1 text-sm text-muted">
@@ -93,7 +93,7 @@ export default async function UsersPage() {
                       </p>
                     ) : null}
                     {requestedBy && !requestedBy.active ? (
-                      <p className="mt-1.5 text-sm font-medium text-rose-700 dark:text-rose-300">
+                      <p className="mt-1.5 text-sm font-medium text-bad">
                         Ojo: este usuario está inactivo. Aunque le cambies la
                         contraseña no podrá entrar hasta que lo actives.
                       </p>
@@ -148,7 +148,7 @@ export default async function UsersPage() {
                         </span>
                       ) : null}
                       {!user.active ? (
-                        <span className="chip bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:text-rose-300">
+                        <span className="chip bg-red-500/12 text-bad ring-red-500/30">
                           inactivo
                         </span>
                       ) : null}

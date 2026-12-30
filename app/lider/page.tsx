@@ -56,7 +56,7 @@ export default async function LeaderHomePage() {
                   </Link>
                 </div>
 
-                <ul className="grid gap-4 md:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {event.groups.map((group) => (
                     <li key={group.id}>
                       <GroupCard

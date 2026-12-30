@@ -112,7 +112,7 @@ export function GroupDialog({
                 ))}
               </select>
               {leaders.length === 0 ? (
-                <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
+                <p className="mt-1.5 text-xs text-warn">
                   Todavía no hay usuarios con rol de líder. Créalos en la sección
                   Usuarios.
                 </p>

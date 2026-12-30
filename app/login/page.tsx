@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/login-form";
-import { ChurchLogo } from "@/components/logo";
+import { ChurchBanner } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { APP_NAME, CHURCH_NAME } from "@/lib/branding";
 
@@ -20,22 +20,15 @@ export default async function LoginPage({
           <ThemeToggle />
         </div>
 
-        <div className="card p-6 shadow-sm sm:p-8">
-          <div className="mb-6 text-center">
-            {/* El logo ya trae el nombre; el h1 va oculto para lectores de pantalla. */}
-            <h1 className="sr-only">
-              {CHURCH_NAME} · {APP_NAME}
-            </h1>
-            <ChurchLogo className="mx-auto w-56" priority />
-            <p className="mt-4 text-sm font-bold uppercase tracking-wider text-brand">
-              {APP_NAME}
-            </p>
-            <p className="mt-1 text-sm text-muted">
+        <div className="card overflow-hidden shadow-sm">
+          <ChurchBanner />
+          <div className="p-6 sm:p-8">
+            <h1 className="text-xl font-bold">{APP_NAME}</h1>
+            <p className="mb-6 mt-1 text-sm text-muted">
               Entra con el usuario o el correo que te dieron
             </p>
+            <LoginForm callbackUrl={callbackUrl ?? "/"} />
           </div>
-
-          <LoginForm callbackUrl={callbackUrl ?? "/"} />
         </div>
       </div>
     </main>

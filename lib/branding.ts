@@ -5,8 +5,8 @@
  * pestaña del navegador.
  *
  * Si hay que corregir algo del nombre, se cambia SOLO aquí.
- * Los archivos del logo están en public/logo-jfv.webp y public/corona-jfv.webp
- * (generados desde los originales de la carpeta Recursos).
+ * La corona está en public/corona-jfv.webp; los iconos de la app instalada, en
+ * public/icons y app/apple-icon.png.
  * ---------------------------------------------------------------------------
  */
 export const CHURCH_NAME = "Jesucristo Fuente de Vida";

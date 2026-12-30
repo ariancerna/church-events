@@ -94,7 +94,7 @@ export function PhotoGrid({
       </ul>
 
       {error ? (
-        <p className="mt-2 text-sm font-medium text-rose-600 dark:text-rose-400">
+        <p className="mt-2 text-sm font-medium text-bad">
           {error}
         </p>
       ) : null}
@@ -122,7 +122,7 @@ export function PhotoGrid({
                     type="button"
                     onClick={() => onDelete(zoomed.id)}
                     disabled={deletingId === zoomed.id}
-                    className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3 py-2 font-semibold disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 font-semibold disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Eliminar

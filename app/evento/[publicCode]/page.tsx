@@ -56,7 +56,7 @@ export default async function PublicEventPage({ params }: Props) {
               {event.packingList.map((item, index) => (
                 <li key={`${item}-${index}`} className="flex items-start gap-3">
                   <span
-                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand/12 text-xs font-bold text-brand"
+                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-accent/12 text-xs font-bold text-brand"
                     aria-hidden="true"
                   >
                     {index + 1}

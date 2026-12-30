@@ -27,7 +27,7 @@ export function PanelSkeleton() {
           ))}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="card space-y-4 p-5">
               <div className="space-y-2">
@@ -51,7 +51,7 @@ export function PanelSkeleton() {
 /** El hueco de los dos gráficos por grupo, con su misma altura. */
 export function ChartsSkeleton() {
   return (
-    <div className="grid gap-4 xl:grid-cols-2" aria-hidden="true">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" aria-hidden="true">
       {[0, 1].map((i) => (
         <div key={i} className="card p-4">
           <Bone className="mb-4 h-6 w-44" />

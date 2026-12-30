@@ -11,7 +11,7 @@ import { PAYMENT_LABEL } from "@/lib/format";
 
 type Scope = { kind: "event"; eventId: string } | { kind: "group"; groupId: string };
 
-const HEADER_FILL = "FF4F46E5"; // el índigo de la app
+const HEADER_FILL = "FF2A6199"; // el azul de la app
 
 export async function buildMembersWorkbook(scope: Scope) {
   const groups = await prisma.group.findMany({

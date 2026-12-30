@@ -54,7 +54,7 @@ export function ShareLink({
           {copied ? (
             <>
               <Check
-                className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                className="h-4 w-4 text-ok"
                 aria-hidden="true"
               />
               Copiado

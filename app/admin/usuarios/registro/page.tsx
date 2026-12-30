@@ -108,9 +108,9 @@ const FIELD_LABEL: Record<string, string> = {
 };
 
 const ACTION_CHIP = {
-  CREATE: "bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300",
+  CREATE: "bg-emerald-500/12 text-ok ring-emerald-500/30",
   UPDATE: "bg-surface-2 text-muted ring-line",
-  DELETE: "bg-rose-500/12 text-rose-700 ring-rose-500/30 dark:text-rose-300",
+  DELETE: "bg-red-500/12 text-bad ring-red-500/30",
 } as const;
 
 const ACTION_LABEL = {
@@ -144,7 +144,7 @@ function LogEntry({ entry }: { entry: UserLog }) {
       <ul className="space-y-1 text-sm">
         {entry.newRole ? (
           <li className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-amber-700 dark:text-amber-400">
+            <span className="font-semibold text-warn">
               Rol:
             </span>
             {entry.previousRole ? (
@@ -168,8 +168,8 @@ function LogEntry({ entry }: { entry: UserLog }) {
             <span
               className={
                 entry.newActive
-                  ? "text-emerald-700 dark:text-emerald-400"
-                  : "text-rose-700 dark:text-rose-400"
+                  ? "text-ok"
+                  : "text-bad"
               }
             >
               {entry.newActive ? "activado" : "desactivado"}
@@ -178,7 +178,7 @@ function LogEntry({ entry }: { entry: UserLog }) {
         ) : null}
 
         {entry.passwordChanged ? (
-          <li className="font-semibold text-amber-700 dark:text-amber-400">
+          <li className="font-semibold text-warn">
             Se le puso una contraseña nueva
           </li>
         ) : null}

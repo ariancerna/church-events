@@ -67,7 +67,8 @@ export function AppShell({ user, home, nav, children }: Props) {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
           <Link href={home} className="flex items-center gap-2">
             <CrownMark className="h-7 shrink-0" />
-            <span className="hidden flex-col leading-tight sm:flex">
+            {/* En celular solo se ve la corona, pero el enlace conserva su nombre. */}
+            <span className="sr-only leading-tight sm:not-sr-only sm:flex sm:flex-col">
               <span className="text-sm font-bold">{APP_NAME}</span>
               <span className="text-[11px] text-muted">{CHURCH_NAME}</span>
             </span>
@@ -80,9 +81,9 @@ export function AppShell({ user, home, nav, children }: Props) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
                     isActive(item.href)
-                      ? "bg-brand/10 text-brand"
+                      ? "bg-surface-2 text-fg"
                       : "text-muted hover:bg-surface-2 hover:text-fg"
                   }`}
                 >
@@ -102,9 +103,9 @@ export function AppShell({ user, home, nav, children }: Props) {
               <Link
                 href="/perfil"
                 title="Mi perfil"
-                className={`flex items-center gap-2 rounded-lg py-1.5 pl-2 pr-3 transition ${
+                className={`flex items-center gap-2 rounded-full py-1.5 pl-2 pr-3.5 transition ${
                   pathname === "/perfil"
-                    ? "bg-brand/10 text-brand"
+                    ? "bg-surface-2 text-fg"
                     : "hover:bg-surface-2"
                 }`}
               >
@@ -122,7 +123,7 @@ export function AppShell({ user, home, nav, children }: Props) {
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
               aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-fg md:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-fg md:hidden"
             >
               {menuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -142,9 +143,9 @@ export function AppShell({ user, home, nav, children }: Props) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
+                    className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
                       isActive(item.href)
-                        ? "bg-brand/10 text-brand"
+                        ? "bg-surface-2 text-fg"
                         : "text-fg hover:bg-surface-2"
                     }`}
                   >
@@ -157,9 +158,9 @@ export function AppShell({ user, home, nav, children }: Props) {
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
               <Link
                 href="/perfil"
-                className={`-ml-3 flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 transition ${
+                className={`-ml-3 flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 transition ${
                   pathname === "/perfil"
-                    ? "bg-brand/10 text-brand"
+                    ? "bg-surface-2 text-fg"
                     : "hover:bg-surface-2"
                 }`}
               >
@@ -195,7 +196,7 @@ function SignOutButton({ withLabel = false }: { withLabel?: boolean }) {
         className={
           withLabel
             ? "btn-secondary btn-sm"
-            : "flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition hover:text-fg"
+            : "flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted transition hover:text-fg"
         }
       >
         <LogOut className="h-4 w-4" aria-hidden="true" />

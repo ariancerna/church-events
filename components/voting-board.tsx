@@ -7,9 +7,6 @@ import { api } from "@/lib/api-client";
 import type { PollResults } from "@/lib/data";
 import { useLiveResults } from "@/lib/use-live-results";
 
-/** Colores del podio, del oro al bronce. */
-const PODIUM = ["text-gold", "text-slate-400", "text-amber-700"];
-
 export function VotingBoard({
   votingCode,
   initial,
@@ -80,14 +77,14 @@ export function VotingBoard({
   return (
     <div className="space-y-6">
       {!results.isActive ? (
-        <div className="card flex items-start gap-2.5 border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-amber-800 dark:text-amber-200">
+        <div className="card flex items-start gap-2.5 border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-warn">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {results.totalVotes > 0
             ? "La votación está cerrada. Estos son los resultados finales."
             : "La votación aún no está abierta. Vuelve a entrar más tarde."}
         </div>
       ) : hasVoted ? (
-        <div className="card flex items-start gap-2.5 border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-medium text-emerald-800 dark:text-emerald-200">
+        <div className="card flex items-start gap-2.5 border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-medium text-ok">
           <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           ¡Gracias por votar! Ya no puedes votar de nuevo desde este dispositivo.
         </div>
@@ -102,9 +99,9 @@ export function VotingBoard({
               {results.options.map((option) => (
                 <label
                   key={option.groupId}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3.5 transition ${
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
                     selected === option.groupId
-                      ? "border-brand bg-brand/10"
+                      ? "border-accent bg-accent/12"
                       : "border-line hover:bg-surface-2"
                   }`}
                 >
@@ -145,7 +142,7 @@ export function VotingBoard({
           {error ? (
             <p
               role="alert"
-              className="mt-3 rounded-lg bg-rose-500/10 px-3 py-2.5 text-sm font-medium text-rose-700 ring-1 ring-inset ring-rose-500/30 dark:text-rose-300"
+              className="mt-3 rounded-lg bg-red-500/10 px-3 py-2.5 text-sm font-medium text-bad ring-1 ring-inset ring-red-500/30"
             >
               {error}
             </p>
@@ -181,7 +178,7 @@ export function VotingBoard({
                   <span className="flex items-center gap-1.5 font-medium">
                     {option.votes > 0 && index < 3 ? (
                       <Trophy
-                        className={`h-4 w-4 shrink-0 ${PODIUM[index]}`}
+                        className={`h-4 w-4 shrink-0 ${index === 0 ? "text-brand" : "text-muted"}`}
                         aria-label={`Puesto ${index + 1}`}
                       />
                     ) : null}
@@ -199,7 +196,7 @@ export function VotingBoard({
                 <div className="h-3 w-full overflow-hidden rounded-full bg-line">
                   <div
                     className={`h-full rounded-full transition-[width] duration-500 ${
-                      myGroupId === option.groupId ? "bg-brand" : "bg-brand/55"
+                      myGroupId === option.groupId ? "bg-accent" : "bg-accent/50"
                     }`}
                     style={{ width: `${option.percent}%` }}
                   />

@@ -6,9 +6,6 @@ import { Expand, Lock, Trophy } from "lucide-react";
 import type { PollResults } from "@/lib/data";
 import { useLiveResults } from "@/lib/use-live-results";
 
-/** Colores del podio, del oro al bronce. */
-const PODIUM = ["text-gold", "text-slate-400", "text-amber-700"];
-
 /**
  * Pantalla para proyectar durante el evento: QR grande para que la gente
  * escanee y vote, y el marcador actualizándose en vivo al lado.
@@ -79,7 +76,7 @@ export function PollProjector({
       </div>
 
       {!results.isActive ? (
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-lg font-bold text-amber-800 dark:text-amber-200">
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-lg font-bold text-warn">
           <Lock className="h-6 w-6 shrink-0" aria-hidden="true" />
           {results.totalVotes > 0
             ? "Votación cerrada — resultados finales"
@@ -107,7 +104,7 @@ export function PollProjector({
             {voteUrl}
           </p>
 
-          <p className="mt-4 rounded-full bg-brand/10 px-5 py-2 text-lg font-bold tabular-nums text-brand sm:text-xl">
+          <p className="mt-4 rounded-full bg-accent/12 px-5 py-2 text-lg font-bold tabular-nums text-brand sm:text-xl">
             {results.totalVotes} {results.totalVotes === 1 ? "voto" : "votos"}
           </p>
         </div>
@@ -129,11 +126,11 @@ export function PollProjector({
                       <span className="flex min-w-0 items-center gap-3 text-2xl font-bold sm:text-3xl lg:text-4xl">
                         {option.votes > 0 && index < 3 ? (
                           <Trophy
-                            className={`h-7 w-7 shrink-0 sm:h-9 sm:w-9 ${PODIUM[index]}`}
+                            className={`h-7 w-7 shrink-0 sm:h-9 sm:w-9 ${index === 0 ? "text-brand" : "text-muted"}`}
                             aria-label={`Puesto ${index + 1}`}
                           />
                         ) : null}
-                        <span className="truncate">{option.name}</span>
+                        <span className="truncate leading-snug">{option.name}</span>
                       </span>
                       <span
                         className={`shrink-0 text-2xl font-black tabular-nums sm:text-3xl lg:text-4xl ${
@@ -147,7 +144,7 @@ export function PollProjector({
                     <div className="h-8 w-full overflow-hidden rounded-full bg-line sm:h-10">
                       <div
                         className={`h-full rounded-full transition-[width] duration-700 ease-out ${
-                          isLeader ? "bg-brand" : "bg-brand/50"
+                          isLeader ? "bg-accent" : "bg-accent/50"
                         }`}
                         style={{ width: `${option.percent}%` }}
                       />

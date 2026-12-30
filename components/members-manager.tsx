@@ -584,7 +584,7 @@ function EditableRow({
         <div
           key={message}
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-700 dark:text-rose-300"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-bad"
         >
           <span className="min-w-0 flex-1 basis-56">{message}</span>
           {retry ? (
@@ -642,13 +642,13 @@ function SaveIndicator({ state }: { state: SaveState }) {
     },
     saved: {
       text: "Guardado",
-      className: "text-emerald-600 dark:text-emerald-400",
+      className: "text-ok",
       Icon: Check,
       spin: false,
     },
     error: {
       text: "Error",
-      className: "text-rose-600 dark:text-rose-400",
+      className: "text-bad",
       Icon: TriangleAlert,
       spin: false,
     },
@@ -734,7 +734,7 @@ function AddMemberButton({
           <div className="space-y-4">
             <p className="flex gap-3 text-sm">
               <TriangleAlert
-                className="mt-0.5 h-5 w-5 shrink-0 text-amber-500"
+                className="mt-0.5 h-5 w-5 shrink-0 text-warn"
                 aria-hidden="true"
               />
               <span>{duplicate.message}</span>

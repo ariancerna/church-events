@@ -116,7 +116,7 @@ export function PackingListEditor({
               <button
                 type="button"
                 onClick={() => setList((l) => l.filter((_, i) => i !== index))}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-rose-500/10 hover:text-rose-600"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-red-500/10 hover:text-bad"
                 aria-label={`Quitar ${item}`}
                 title="Quitar"
               >
@@ -132,7 +132,7 @@ export function PackingListEditor({
       )}
 
       {error ? (
-        <p className="mt-3 text-sm font-medium text-rose-600 dark:text-rose-400">
+        <p className="mt-3 text-sm font-medium text-bad">
           {error}
         </p>
       ) : null}

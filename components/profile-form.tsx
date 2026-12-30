@@ -196,7 +196,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       {saved ? (
         <p
           role="status"
-          className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-sm font-medium text-emerald-700 ring-1 ring-inset ring-emerald-500/30 dark:text-emerald-300"
+          className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-sm font-medium text-ok ring-1 ring-inset ring-emerald-500/30"
         >
           Guardado. Si cambiaste tu usuario o tu contraseña, úsalos la próxima
           vez que entres.

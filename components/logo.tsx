@@ -1,39 +1,33 @@
-import { CHURCH_FULL_NAME } from "@/lib/branding";
+import { CHURCH_NAME, CHURCH_TAGLINE } from "@/lib/branding";
 
 /**
- * Logo completo de la iglesia (corona + nombre + lema).
+ * La corona con el nombre y el lema, sobre el degradado azul. Es la portada de
+ * las pantallas de entrada.
  *
- * El texto del logo es verde oscuro, así que sobre el tema oscuro no se leería.
- * Por eso en modo oscuro se pinta detrás una placa blanca; en modo claro no
- * hace falta y el logo va suelto sobre el fondo.
+ * El nombre va como texto y no con el logo completo porque sus letras son verdes
+ * y sobre fondo oscuro casi no se leen. Es la misma composición que usa la web
+ * de la iglesia.
  */
-export function ChurchLogo({
-  className = "w-64",
+export function ChurchBanner() {
+  return (
+    <div className="brand-gradient px-6 py-8 text-center">
+      <CrownMark className="mx-auto h-20" priority />
+      <p className="mt-4 text-balance font-display text-2xl font-bold leading-tight tracking-tight">
+        {CHURCH_NAME}
+      </p>
+      <p className="mt-1 text-sm font-medium">{CHURCH_TAGLINE}</p>
+    </div>
+  );
+}
+
+/** Solo la corona: marca pequeña en las cabeceras. */
+export function CrownMark({
+  className = "h-8",
   priority = false,
 }: {
   className?: string;
   priority?: boolean;
 }) {
-  return (
-    <div className="inline-block rounded-2xl p-2 dark:bg-white dark:p-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/logo-jfv.webp"
-        alt={CHURCH_FULL_NAME}
-        width={720}
-        height={419}
-        className={`h-auto ${className}`}
-        fetchPriority={priority ? "high" : undefined}
-      />
-    </div>
-  );
-}
-
-/**
- * Solo la corona. Al ser dorada se lee bien en las dos tonalidades, así que
- * se usa como marca pequeña en la cabecera y como favicon.
- */
-export function CrownMark({ className = "h-8" }: { className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -43,6 +37,7 @@ export function CrownMark({ className = "h-8" }: { className?: string }) {
       width={320}
       height={193}
       className={`w-auto object-contain ${className}`}
+      fetchPriority={priority ? "high" : undefined}
     />
   );
 }

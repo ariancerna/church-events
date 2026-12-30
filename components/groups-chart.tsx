@@ -19,8 +19,8 @@ import type { ChartGroup } from "@/lib/types";
 const COLORS = {
   paid: "#10b981",
   partial: "#f59e0b",
-  unpaid: "#f43f5e",
-  money: "#6366f1",
+  unpaid: "#ef4444",
+  money: "var(--accent)",
 };
 
 const AXIS = { fill: "var(--muted)", fontSize: 12 };
@@ -32,7 +32,7 @@ const AXIS = { fill: "var(--muted)", fontSize: 12 };
  */
 export default function GroupsChart({ groups }: { groups: ChartGroup[] }) {
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <GroupsPaymentChart groups={groups} />
       <GroupsMoneyChart groups={groups} />
     </div>
@@ -77,7 +77,12 @@ function GroupsPaymentChart({ groups }: { groups: ChartGroup[] }) {
               cursor={{ fill: "var(--surface-2)" }}
               content={<ChartTooltip />}
             />
-            <Legend wrapperStyle={{ fontSize: 12, color: "var(--muted)" }} />
+            <Legend
+              wrapperStyle={{ fontSize: 12 }}
+              // Por defecto escribe cada nombre del color de su barra, y el
+              // ámbar sobre blanco no se lee.
+              formatter={(name: string) => <span className="text-muted">{name}</span>}
+            />
             <Bar dataKey="Pagado" stackId="a" fill={COLORS.paid} radius={[0, 0, 0, 0]} />
             <Bar dataKey="Parcial" stackId="a" fill={COLORS.partial} />
             <Bar

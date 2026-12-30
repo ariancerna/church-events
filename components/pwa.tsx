@@ -164,7 +164,7 @@ function IosStep({
 }) {
   return (
     <li className="flex items-start gap-3">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand/10 font-semibold text-brand">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/12 font-semibold text-brand">
         {n}
       </span>
       <span className="flex flex-1 items-start gap-2 pt-1">

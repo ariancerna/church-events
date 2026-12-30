@@ -85,9 +85,9 @@ export function MemberPaymentProgress({
       : "bg-transparent";
 
   const labelColor = complete
-    ? "text-emerald-600 dark:text-emerald-400"
+    ? "text-ok"
     : amountPaid > 0
-      ? "text-amber-600 dark:text-amber-400"
+      ? "text-warn"
       : "text-muted";
 
   return (
@@ -161,9 +161,9 @@ export function StatCard({
 }) {
   const toneClass = {
     default: "text-fg",
-    good: "text-emerald-600 dark:text-emerald-400",
-    warn: "text-amber-600 dark:text-amber-400",
-    bad: "text-rose-600 dark:text-rose-400",
+    good: "text-ok",
+    warn: "text-warn",
+    bad: "text-bad",
   }[tone];
 
   return (
@@ -186,7 +186,7 @@ export function PaymentBar({ stats }: { stats: Stats }) {
   const segments = [
     { value: stats.paid, className: "bg-emerald-500", label: "pagado" },
     { value: stats.partial, className: "bg-amber-500", label: "parcial" },
-    { value: stats.unpaid, className: "bg-rose-500/70", label: "sin pagar" },
+    { value: stats.unpaid, className: "bg-red-500/70", label: "sin pagar" },
   ];
   return (
     <div
@@ -263,7 +263,7 @@ export function StatsPanel({ stats }: { stats: Stats }) {
           <>
             <div className="h-2 w-full overflow-hidden rounded-full bg-line">
               <div
-                className="h-full rounded-full bg-brand transition-[width]"
+                className="h-full rounded-full bg-accent transition-[width]"
                 style={{
                   width: `${Math.min(percent(collected, expected), 100)}%`,
                 }}
@@ -287,7 +287,7 @@ export function StatsPanel({ stats }: { stats: Stats }) {
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <LegendDot className="bg-emerald-500" label={`Pagado (${paid})`} />
           <LegendDot className="bg-amber-500" label={`Parcial (${partial})`} />
-          <LegendDot className="bg-rose-500/70" label={`Sin pagar (${unpaid})`} />
+          <LegendDot className="bg-red-500/70" label={`Sin pagar (${unpaid})`} />
         </div>
       </div>
 

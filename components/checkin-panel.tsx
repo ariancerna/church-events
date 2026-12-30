@@ -162,10 +162,10 @@ export function CheckInPanel({
           role="status"
           className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold ring-1 ring-inset ${
             feedback.tone === "ok"
-              ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300"
+              ? "bg-emerald-500/10 text-ok ring-emerald-500/30"
               : feedback.tone === "repeat"
-                ? "bg-amber-500/10 text-amber-700 ring-amber-500/30 dark:text-amber-300"
-                : "bg-rose-500/10 text-rose-700 ring-rose-500/30 dark:text-rose-300"
+                ? "bg-amber-500/10 text-warn ring-amber-500/30"
+                : "bg-red-500/10 text-bad ring-red-500/30"
           }`}
         >
           {feedback.tone === "ok" ? (
@@ -222,7 +222,7 @@ export function CheckInPanel({
                 <span
                   className={`chip ${
                     member.checkedIn
-                      ? "bg-emerald-500/12 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300"
+                      ? "bg-emerald-500/12 text-ok ring-emerald-500/30"
                       : "bg-surface-2 text-muted ring-line"
                   }`}
                 >
@@ -301,7 +301,7 @@ function QrScanner({
     <div className="card overflow-hidden">
       <div id={READER_ID} className="w-full [&_video]:w-full [&_video]:rounded-none" />
       {error ? (
-        <p className="flex items-start gap-2 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400">
+        <p className="flex items-start gap-2 px-4 py-3 text-sm font-medium text-bad">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
         </p>

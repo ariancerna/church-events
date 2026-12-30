@@ -64,7 +64,7 @@ export async function EventsView({
         />
       ) : (
         <>
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <SmallStat label="Eventos" value={events.length} />
             <SmallStat label="Inscritos en total" value={total.totalMembers} />
             <SmallStat
@@ -73,7 +73,7 @@ export async function EventsView({
             />
           </div>
 
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {events.map((event) => (
               <li key={event.id}>
                 <EventCard event={event} href={`${basePath}/eventos/${event.id}`} />
@@ -101,7 +101,7 @@ function EventCard({ event, href }: { event: EventSummary; href: string }) {
   return (
     <Link
       href={href}
-      className="card block h-full p-5 transition hover:border-brand/50 hover:shadow-sm"
+      className="card block h-full p-5 transition hover:border-accent/50 hover:shadow-sm"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -110,7 +110,7 @@ function EventCard({ event, href }: { event: EventSummary; href: string }) {
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {event.feeAmount != null ? (
-            <span className="chip bg-brand/10 text-brand ring-brand/25">
+            <span className="chip bg-accent/12 text-brand ring-accent/30">
               {formatCurrency(event.feeAmount)} c/u
             </span>
           ) : null}
