@@ -14,6 +14,8 @@ type Props = {
   description: string;
   label?: string;
   className?: string;
+  /** En el celular deja solo el icono, donde no cabe la palabra. */
+  compact?: boolean;
   /** Si se indica, después de borrar navega ahí en vez de refrescar. */
   redirectTo?: string;
 };
@@ -24,6 +26,7 @@ export function DeleteButton({
   description,
   label = "Eliminar",
   className,
+  compact = false,
   redirectTo,
 }: Props) {
   const router = useRouter();
@@ -61,7 +64,7 @@ export function DeleteButton({
         }}
       >
         <Trash2 className="h-4 w-4" aria-hidden="true" />
-        {label}
+        <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{label}</span>
       </button>
 
       {open ? (
@@ -82,7 +85,7 @@ export function DeleteButton({
               </button>
               <button
                 type="button"
-                className="btn-danger"
+                className="btn-danger-solid"
                 onClick={onConfirm}
                 disabled={deleting}
               >

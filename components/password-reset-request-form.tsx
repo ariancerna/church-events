@@ -23,7 +23,7 @@ export function PasswordResetRequestForm() {
       <div className="space-y-4">
         <p
           role="status"
-          className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-sm font-medium text-ok ring-1 ring-inset ring-emerald-500/30"
+          className="rounded-xl bg-emerald-500/12 px-3.5 py-3 text-sm font-medium text-ok"
         >
           Listo, tu solicitud quedó registrada. El administrador te asignará una
           contraseña nueva y te la entregará en persona.
@@ -78,7 +78,7 @@ export function PasswordResetRequestForm() {
       {state.error ? (
         <p
           role="alert"
-          className="rounded-lg bg-red-500/10 px-3 py-2.5 text-sm font-medium text-bad ring-1 ring-inset ring-red-500/30"
+          className="rounded-xl bg-red-500/10 px-3.5 py-3 text-sm font-medium text-bad"
         >
           {state.error}
         </p>

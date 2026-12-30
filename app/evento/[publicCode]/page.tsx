@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { PackingChecklist } from "@/components/packing-checklist";
 import { PublicShell } from "@/components/public-shell";
 import { CHURCH_NAME } from "@/lib/branding";
 import { getPublicEvent } from "@/lib/data";
-import { formatDate } from "@/lib/format";
+import { countdown, formatEventDate } from "@/lib/event-date";
 
 type Props = { params: Promise<{ publicCode: string }> };
 
@@ -30,48 +31,30 @@ export default async function PublicEventPage({ params }: Props) {
   return (
     <PublicShell
       title={event.name}
-      subtitle={[event.eventType, formatDate(event.date)]
+      badge={countdown(event.date)}
+      subtitle={[event.eventType, event.date ? formatEventDate(event.date) : null]
         .filter(Boolean)
         .join(" · ")}
     >
       {event.description ? (
-        <div className="card mb-6 p-5">
-          <p className="whitespace-pre-line">{event.description}</p>
-        </div>
+        <p className="mb-10 whitespace-pre-line break-words text-lg leading-relaxed">
+          {event.description}
+        </p>
       ) : null}
 
-      <section className="card p-5">
-        <h2 className="mb-1 text-lg font-semibold">Qué llevar</h2>
+      <section>
+        <h2 className="mb-4 text-3xl font-extrabold">Qué llevar</h2>
         {event.packingList.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="text-muted">
             Todavía no se publicó la lista. Vuelve a entrar más adelante o
             pregúntale a tu líder.
           </p>
         ) : (
-          <>
-            <p className="mb-4 text-sm text-muted">
-              Revisa que no falte nada antes de salir de casa.
-            </p>
-            <ul className="space-y-2">
-              {event.packingList.map((item, index) => (
-                <li key={`${item}-${index}`} className="flex items-start gap-3">
-                  <span
-                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-accent/12 text-xs font-bold text-brand"
-                    aria-hidden="true"
-                  >
-                    {index + 1}
-                  </span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <PackingChecklist publicCode={publicCode} items={event.packingList} />
         )}
       </section>
 
-      <p className="mt-6 text-center text-sm text-muted">
-        ¿Dudas? Escríbele al líder de tu grupo.
-      </p>
+      <p className="mt-10 text-muted">¿Dudas? Escríbele al líder de tu grupo.</p>
     </PublicShell>
   );
 }

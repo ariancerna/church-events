@@ -14,12 +14,15 @@ export function ShareLink({
   path,
   label,
   message,
+  plain = false,
 }: {
   /** Ruta relativa, ej: `/galeria/abc123`. */
   path: string;
   label: string;
   /** Texto que acompaña al link al compartirlo. */
   message: string;
+  /** Sin tarjeta alrededor, para cuando ya va dentro de una. */
+  plain?: boolean;
 }) {
   const [url, setUrl] = useState("");
   const [copied, setCopied] = useState(false);
@@ -42,13 +45,9 @@ export function ShareLink({
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
 
   return (
-    <div className="rounded-lg border border-line bg-surface-2 p-3">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
-        {label}
-      </p>
-      <p className="mb-3 break-all font-mono text-xs text-muted">
-        {url || `…${path}`}
-      </p>
+    <div className={plain ? undefined : "card p-5"}>
+      <p className="font-semibold">{label}</p>
+      <p className="mb-4 mt-1 break-all text-sm text-muted">{url || `…${path}`}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-secondary btn-sm" onClick={onCopy}>
           {copied ? (

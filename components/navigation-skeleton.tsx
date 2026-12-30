@@ -21,7 +21,7 @@ const GIVE_UP_MS = 10_000;
  * comprobar antes de volver a `loading.tsx`.
  *
  * Va encima de la página, sin quitarla, para no perder la posición a la que se
- * vuelve con el botón "atrás".
+ * vuelve con el botón "atrás". Deja a la vista el menú.
  */
 export function NavigationSkeleton() {
   const pathname = usePathname();
@@ -56,10 +56,11 @@ export function NavigationSkeleton() {
 
   if (!visible) return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 top-14 z-30 overflow-hidden bg-bg print:hidden">
-      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
-        <PanelSkeleton />
-      </div>
+    <div className="frame fixed inset-0 z-30 flex flex-col overflow-hidden md:left-64 print:hidden">
+      <span aria-hidden="true" className="absolute right-14 top-12 md:right-28 md:top-20">
+        <span className="ripples" />
+      </span>
+      <PanelSkeleton />
     </div>
   );
 }

@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageOff, Trash2, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 
+import { EmptyState } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import type { PhotoDTO } from "@/lib/types";
 
 /**
- * Cuadrícula de fotos. Se usa tanto en la galería pública (sin poder borrar)
+ * Mosaico de fotos: la primera, la más reciente, sale en grande. Se usa tanto en la galería pública (sin poder borrar)
  * como en los paneles del líder y del admin (con botón de eliminar).
  */
 export function PhotoGrid({
@@ -39,22 +40,25 @@ export function PhotoGrid({
 
   if (photos.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted">
-        <ImageOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-        Todavía no hay fotos. ¡Sé el primero en subir una!
-      </p>
+      <EmptyState
+        title="Todavía no hay fotos"
+        description="Las que se suban con el enlace aparecerán aquí."
+      />
     );
   }
 
   return (
     <>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+      <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl sm:grid-cols-4 md:grid-cols-5">
         {photos.map((photo) => (
-          <li key={photo.id} className="group relative">
+          <li
+            key={photo.id}
+            className="group relative first:col-span-2 first:row-span-2"
+          >
             <button
               type="button"
               onClick={() => setZoomed(photo)}
-              className="block w-full overflow-hidden rounded-lg border border-line bg-surface-2"
+              className="block h-full w-full overflow-hidden bg-surface-2 focus-visible:-outline-offset-2"
               aria-label={`Ver foto${photo.uploaderName ? ` de ${photo.uploaderName}` : ""}`}
             >
               {/*
@@ -73,7 +77,7 @@ export function PhotoGrid({
                 }
                 loading="lazy"
                 decoding="async"
-                className="aspect-square w-full object-cover transition group-hover:scale-105"
+                className="aspect-square h-full w-full object-cover transition duration-300 group-hover:scale-105"
               />
             </button>
 
@@ -84,7 +88,7 @@ export function PhotoGrid({
                 disabled={deletingId === photo.id}
                 aria-label="Borrar foto"
                 title="Borrar foto"
-                className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-md bg-black/60 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100 disabled:opacity-50"
+                className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100 disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -94,7 +98,7 @@ export function PhotoGrid({
       </ul>
 
       {error ? (
-        <p className="mt-2 text-sm font-medium text-bad">
+        <p role="alert" className="mt-2 text-sm font-medium text-bad">
           {error}
         </p>
       ) : null}
@@ -110,7 +114,7 @@ export function PhotoGrid({
             <img
               src={`/api/fotos/${zoomed.id}`}
               alt="Foto ampliada"
-              className="mx-auto max-h-[80dvh] w-auto rounded-lg object-contain"
+              className="mx-auto max-h-[80dvh] w-auto rounded-2xl object-contain"
             />
             <div className="mt-3 flex items-center justify-between gap-3 text-sm text-white">
               <span>
@@ -122,7 +126,7 @@ export function PhotoGrid({
                     type="button"
                     onClick={() => onDelete(zoomed.id)}
                     disabled={deletingId === zoomed.id}
-                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 font-semibold disabled:opacity-50"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-red-600 px-4 font-semibold disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                     Eliminar
@@ -131,7 +135,7 @@ export function PhotoGrid({
                 <button
                   type="button"
                   onClick={() => setZoomed(null)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2 font-semibold"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/15 px-4 font-semibold"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                   Cerrar

@@ -2,10 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FileDown } from "lucide-react";
 
 import { CheckInPanel } from "@/components/checkin-panel";
 import { MembersManager } from "@/components/members-manager";
-import { StatsPanel } from "@/components/ui";
+import { Figures, Page } from "@/components/page";
+import { HeroRing } from "@/components/stats-ring";
+import { Tabs } from "@/components/tabs";
+import { formatCurrency } from "@/lib/format";
 import { mergeMembers, sameStats, upsertMember } from "@/lib/members-state";
 import { computeStats } from "@/lib/stats";
 import type { MemberDTO, Stats } from "@/lib/types";
@@ -15,7 +19,8 @@ import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 export type Confirmed = { member: MemberDTO; stats: Stats };
 
 /**
- * Totales, llegada e integrantes de un grupo, los tres sobre la misma lista.
+ * La pantalla de un grupo: las cifras de la portada, los integrantes y la
+ * llegada, todo sobre la misma lista de personas.
  *
  * Esa lista solo cambia con lo que responde el servidor, nunca con lo que se
  * está escribiendo: si aquí dice que alguien pagó, es que está guardado. Así
@@ -23,18 +28,30 @@ export type Confirmed = { member: MemberDTO; stats: Stats };
  */
 export function GroupWorkspace({
   groupId,
+  title,
+  meta,
+  back,
+  mission,
   initialMembers,
   feeAmount,
   canEdit,
   canCheckIn,
   qrSheetHref,
+  photos,
+  photoCount,
 }: {
   groupId: string;
+  title: string;
+  meta: string;
+  back: { href: string; label: string };
+  mission: React.ReactNode;
   initialMembers: MemberDTO[];
   feeAmount: number | null;
   canEdit: boolean;
   canCheckIn: boolean;
   qrSheetHref: string;
+  photos: React.ReactNode;
+  photoCount: number;
 }) {
   const router = useRouter();
   const [members, setMembers] = useState(initialMembers);
@@ -102,33 +119,81 @@ export function GroupWorkspace({
     [checkDrift],
   );
 
+  // La cámara no puede seguir encendida detrás de otra pestaña.
+  const [tab, setTab] = useState<string | null>(null);
+
   return (
-    <>
-      <div className="mb-8">
-        <StatsPanel stats={stats} />
-      </div>
-
-      <div className="mb-10">
-        <CheckInPanel
-          groupId={groupId}
-          members={members}
-          canCheckIn={canCheckIn}
-          qrSheetHref={qrSheetHref}
-          onConfirmed={onConfirmed}
-        />
-      </div>
-
-      <div className="mb-10">
-        <MembersManager
-          groupId={groupId}
-          members={members}
-          feeAmount={feeAmount}
-          canEdit={canEdit}
-          onConfirmed={onConfirmed}
-          onAdded={onAdded}
-          onRemoved={onRemoved}
-        />
-      </div>
-    </>
+    <Page
+      back={back}
+      title={title}
+      meta={meta}
+      figure={<HeroRing stats={stats} />}
+      figures={
+        <>
+          <Figures
+            items={[
+              { label: "recaudado", value: formatCurrency(stats.collected) },
+              ...(stats.pending != null
+                ? [{ label: "por recaudar", value: formatCurrency(stats.pending) }]
+                : []),
+              // Sin costo no hay cuánto falta; lo que importa es cuántos pagaron.
+              ...(stats.pending == null
+                ? [{ label: "pagaron", value: `${stats.paid} de ${stats.totalMembers}` }]
+                : []),
+              { label: "llegaron", value: `${stats.checkedIn} de ${stats.totalMembers}` },
+            ]}
+          />
+          {mission}
+        </>
+      }
+      tools={
+        <a
+          href={`/api/export/grupo/${groupId}`}
+          className="btn-glass btn-sm shrink-0"
+          title="Descargar el grupo en Excel"
+          download
+        >
+          <FileDown className="h-4 w-4" aria-hidden="true" />
+          Excel
+        </a>
+      }
+    >
+      <Tabs
+        label="Partes del grupo"
+        onSelect={setTab}
+        items={[
+          {
+            id: "integrantes",
+            label: "Integrantes",
+            content: (
+              <MembersManager
+                groupId={groupId}
+                members={members}
+                feeAmount={feeAmount}
+                canEdit={canEdit}
+                onConfirmed={onConfirmed}
+                onAdded={onAdded}
+                onRemoved={onRemoved}
+              />
+            ),
+          },
+          {
+            id: "llegada",
+            label: "Llegada",
+            content: (
+              <CheckInPanel
+                groupId={groupId}
+                members={members}
+                canCheckIn={canCheckIn}
+                qrSheetHref={qrSheetHref}
+                visible={tab === null || tab === "llegada"}
+                onConfirmed={onConfirmed}
+              />
+            ),
+          },
+          { id: "fotos", label: "Fotos", count: photoCount, content: photos },
+        ]}
+      />
+    </Page>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck, Lock, Trophy } from "lucide-react";
 
+import { FormError } from "@/components/modal";
 import { api } from "@/lib/api-client";
 import type { PollResults } from "@/lib/data";
 import { useLiveResults } from "@/lib/use-live-results";
@@ -71,61 +72,67 @@ export function VotingBoard({
   const hasVoted = Boolean(myGroupId);
   const canVote = results.isActive && !hasVoted;
 
-  // Ranking solo para las medallas; la lista se muestra ordenada por votos.
   const ordered = [...results.options].sort((a, b) => b.votes - a.votes);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {!results.isActive ? (
-        <div className="card flex items-start gap-2.5 border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-warn">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p className="flex items-start gap-2.5 rounded-2xl bg-amber-500/12 p-4 font-medium text-warn">
+          <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           {results.totalVotes > 0
             ? "La votación está cerrada. Estos son los resultados finales."
             : "La votación aún no está abierta. Vuelve a entrar más tarde."}
-        </div>
+        </p>
       ) : hasVoted ? (
-        <div className="card flex items-start gap-2.5 border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-medium text-ok">
-          <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p className="flex items-start gap-2.5 rounded-2xl bg-emerald-500/12 p-4 font-medium text-ok">
+          <CircleCheck className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           ¡Gracias por votar! Ya no puedes votar de nuevo desde este dispositivo.
-        </div>
+        </p>
       ) : null}
 
       {/* --- Formulario de voto --- */}
       {ready && canVote ? (
-        <div className="card p-5">
+        <div>
           <fieldset>
-            <legend className="label">Elige un grupo</legend>
-            <div className="space-y-2">
-              {results.options.map((option) => (
-                <label
-                  key={option.groupId}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
-                    selected === option.groupId
-                      ? "border-accent bg-accent/12"
-                      : "border-line hover:bg-surface-2"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="grupo"
-                    value={option.groupId}
-                    checked={selected === option.groupId}
-                    onChange={() => setSelected(option.groupId)}
-                    className="h-4 w-4 accent-[var(--brand)]"
-                  />
-                  <span className="font-medium">{option.name}</span>
-                </label>
-              ))}
+            <legend className="mb-4 font-display text-2xl font-bold">Elige un grupo</legend>
+            <div className="space-y-2.5">
+              {results.options.map((option) => {
+                const active = selected === option.groupId;
+                return (
+                  <label
+                    key={option.groupId}
+                    className={`flex min-h-16 cursor-pointer items-center gap-4 rounded-2xl border-2 px-5 py-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+                      active
+                        ? "border-primary bg-primary text-white"
+                        : "border-line bg-surface hover:border-line-strong"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="grupo"
+                      value={option.groupId}
+                      checked={active}
+                      onChange={() => setSelected(option.groupId)}
+                      className="sr-only"
+                    />
+                    <span className="min-w-0 flex-1 break-words font-display text-xl font-bold leading-tight">
+                      {option.name}
+                    </span>
+                    <CircleCheck
+                      className={`h-6 w-6 shrink-0 transition ${active ? "" : "opacity-0"}`}
+                      aria-hidden="true"
+                    />
+                  </label>
+                );
+              })}
             </div>
           </fieldset>
 
           {results.options.length === 0 ? (
-            <p className="text-sm text-muted">
-              Este evento todavía no tiene grupos para votar.
-            </p>
+            <p className="text-muted">Este evento todavía no tiene grupos para votar.</p>
           ) : null}
 
-          <div className="mt-4">
+          <div className="mt-5">
             <label className="label" htmlFor="voter-name">
               Tu nombre <span className="font-normal text-muted">(opcional)</span>
             </label>
@@ -139,74 +146,74 @@ export function VotingBoard({
             />
           </div>
 
-          {error ? (
-            <p
-              role="alert"
-              className="mt-3 rounded-lg bg-red-500/10 px-3 py-2.5 text-sm font-medium text-bad ring-1 ring-inset ring-red-500/30"
+          <div className="mt-4 space-y-4">
+            <FormError message={error} />
+            <button
+              type="button"
+              className="btn-primary min-h-14 w-full text-lg"
+              onClick={onVote}
+              disabled={sending || results.options.length === 0}
             >
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            type="button"
-            className="btn-primary mt-4 w-full"
-            onClick={onVote}
-            disabled={sending || results.options.length === 0}
-          >
-            {sending ? "Enviando…" : "Votar"}
-          </button>
+              {sending ? "Enviando…" : "Votar"}
+            </button>
+          </div>
         </div>
       ) : null}
 
       {/* --- Marcador --- */}
-      <section className="card p-5">
+      <section>
         <div className="mb-4 flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Resultados</h2>
-          <span className="text-sm text-muted">
+          <h2 className="text-2xl font-bold">Resultados</h2>
+          <span className="text-muted">
             {results.totalVotes} {results.totalVotes === 1 ? "voto" : "votos"}
           </span>
         </div>
 
         {results.options.length === 0 ? (
-          <p className="text-sm text-muted">Todavía no hay grupos en este evento.</p>
+          <p className="text-muted">Todavía no hay grupos en este evento.</p>
         ) : (
-          <ul className="space-y-4">
+          <ul className="space-y-2.5">
             {ordered.map((option, index) => (
-              <li key={option.groupId}>
-                <div className="mb-1 flex items-baseline justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    {option.votes > 0 && index < 3 ? (
-                      <Trophy
-                        className={`h-4 w-4 shrink-0 ${index === 0 ? "text-brand" : "text-muted"}`}
-                        aria-label={`Puesto ${index + 1}`}
-                      />
-                    ) : null}
-                    {option.name}
-                    {myGroupId === option.groupId ? (
-                      <span className="text-xs font-semibold text-brand">
-                        · tu voto
-                      </span>
-                    ) : null}
+              <li
+                key={option.groupId}
+                className="relative isolate overflow-hidden rounded-2xl border border-line bg-surface"
+              >
+                {/* La barra es el fondo de la fila: crece con cada voto. */}
+                <div
+                  aria-hidden="true"
+                  className={`absolute inset-y-0 left-0 -z-10 transition-[width] duration-700 ${
+                    index === 0 && option.votes > 0 ? "bg-accent/30" : "bg-accent/12"
+                  }`}
+                  style={{ width: `${option.percent}%` }}
+                />
+                <div className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5">
+                  {option.votes > 0 && index === 0 ? (
+                    <Trophy
+                      className="h-5 w-5 shrink-0 text-brand"
+                      aria-label="En cabeza"
+                    />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words font-display text-lg font-bold leading-tight">
+                      {option.name}
+                    </span>
+                    <span className="text-sm text-muted">
+                      {option.votes} {option.votes === 1 ? "voto" : "votos"}
+                      {myGroupId === option.groupId ? (
+                        <strong className="text-fg"> · tu voto</strong>
+                      ) : null}
+                    </span>
                   </span>
-                  <span className="text-sm tabular-nums text-muted">
-                    {option.votes} · {option.percent}%
+                  <span className="font-display text-2xl font-extrabold">
+                    {option.percent}%
                   </span>
-                </div>
-                <div className="h-3 w-full overflow-hidden rounded-full bg-line">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-500 ${
-                      myGroupId === option.groupId ? "bg-accent" : "bg-accent/50"
-                    }`}
-                    style={{ width: `${option.percent}%` }}
-                  />
                 </div>
               </li>
             ))}
           </ul>
         )}
 
-        <p className="mt-4 text-center text-xs text-muted">
+        <p className="mt-4 text-sm text-muted">
           El marcador se actualiza solo cada pocos segundos.
         </p>
       </section>

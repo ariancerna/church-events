@@ -34,9 +34,10 @@ export default async function PublicGalleryPage({ params }: Props) {
     >
       <PhotoUploader uploadCode={uploadCode} />
 
-      <section className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">
-          Galería <span className="text-muted">({gallery.photos.length})</span>
+      <section className="mt-10">
+        <h2 className="mb-4 text-2xl font-bold">
+          Galería{" "}
+          <span className="font-semibold text-muted">({gallery.photos.length})</span>
         </h2>
         <PhotoGrid photos={gallery.photos} />
       </section>

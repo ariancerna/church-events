@@ -48,7 +48,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       });
 
       setSaved(true);
-      // Refresca la barra de arriba, que muestra el nombre.
+      // Refresca la portada y el menú, que muestran el nombre.
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error inesperado.");
@@ -60,7 +60,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <form action={onSubmit} className="space-y-6">
       <section className="card space-y-4 p-5">
-        <h2 className="font-semibold">Mis datos</h2>
+        <h2 className="text-lg font-bold">Mis datos</h2>
 
         <div>
           <label className="label" htmlFor="profile-name">
@@ -125,7 +125,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
       <section className="card space-y-4 p-5">
         <div>
-          <h2 className="font-semibold">Cambiar contraseña</h2>
+          <h2 className="text-lg font-bold">Cambiar contraseña</h2>
           <p className="mt-0.5 text-sm text-muted">
             Déjalo vacío si no quieres cambiarla.
           </p>
@@ -196,7 +196,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       {saved ? (
         <p
           role="status"
-          className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-sm font-medium text-ok ring-1 ring-inset ring-emerald-500/30"
+          className="rounded-xl bg-emerald-500/12 px-3.5 py-3 text-sm font-medium text-ok"
         >
           Guardado. Si cambiaste tu usuario o tu contraseña, úsalos la próxima
           vez que entres.

@@ -32,9 +32,6 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           required
           autoFocus
         />
-        <p className="mt-1.5 text-xs text-muted">
-          Puedes entrar con cualquiera de los dos.
-        </p>
       </div>
 
       <div>
@@ -54,7 +51,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-muted hover:text-fg"
+            className="absolute inset-y-0 right-0 px-4 text-sm font-semibold text-muted hover:text-fg"
           >
             {showPassword ? "Ocultar" : "Ver"}
           </button>
@@ -64,13 +61,13 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       {state.error ? (
         <p
           role="alert"
-          className="rounded-lg bg-red-500/10 px-3 py-2.5 text-sm font-medium text-bad ring-1 ring-inset ring-red-500/30"
+          className="rounded-xl bg-red-500/10 px-3.5 py-3 text-sm font-medium text-bad"
         >
           {state.error}
         </p>
       ) : null}
 
-      <button type="submit" className="btn-primary w-full" disabled={pending}>
+      <button type="submit" className="btn-primary min-h-12 w-full text-base" disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
       </button>
 

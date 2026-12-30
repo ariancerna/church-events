@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Backpack, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 
 import { api } from "@/lib/api-client";
 import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
@@ -58,10 +58,7 @@ export function PackingListEditor({
   if (!canEdit) {
     return (
       <div className="card p-5">
-        <h3 className="mb-3 flex items-center gap-2 font-semibold">
-          <Backpack className="h-4 w-4 text-muted" aria-hidden="true" />
-          Qué llevar
-        </h3>
+        <h3 className="mb-3 text-lg font-bold">Qué llevar</h3>
         {list.length === 0 ? (
           <p className="text-sm text-muted">Todavía no hay lista.</p>
         ) : (
@@ -77,13 +74,7 @@ export function PackingListEditor({
 
   return (
     <div className="card p-5">
-      <h3 className="mb-1 flex items-center gap-2 font-semibold">
-        <Backpack className="h-4 w-4 text-muted" aria-hidden="true" />
-        Qué llevar
-      </h3>
-      <p className="mb-4 text-sm text-muted">
-        Esta lista es lo que ven los papás en la página pública del evento.
-      </p>
+      <h3 className="mb-4 text-lg font-bold">Qué llevar</h3>
 
       <div className="flex gap-2">
         <input
@@ -96,7 +87,8 @@ export function PackingListEditor({
               addItem();
             }
           }}
-          placeholder="Saco de dormir, linterna, repelente…"
+          placeholder="Saco de dormir"
+          aria-label="Agregar algo a la lista"
           maxLength={150}
         />
         <button type="button" className="btn-secondary" onClick={addItem}>
@@ -106,17 +98,17 @@ export function PackingListEditor({
       </div>
 
       {list.length > 0 ? (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 divide-y divide-line">
           {list.map((item, index) => (
             <li
               key={`${item}-${index}`}
-              className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2"
+              className="flex items-center gap-2 py-1.5"
             >
-              <span className="flex-1 text-sm">{item}</span>
+              <span className="min-w-0 flex-1 break-words">{item}</span>
               <button
                 type="button"
                 onClick={() => setList((l) => l.filter((_, i) => i !== index))}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition hover:bg-red-500/10 hover:text-bad"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-red-500/10 hover:text-bad"
                 aria-label={`Quitar ${item}`}
                 title="Quitar"
               >

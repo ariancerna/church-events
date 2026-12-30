@@ -51,8 +51,8 @@ function GroupsPaymentChart({ groups }: { groups: ChartGroup[] }) {
   if (data.length === 0) return null;
 
   return (
-    <div className="card p-4">
-      <h3 className="mb-4 font-semibold">Integrantes por grupo</h3>
+    <div className="card p-5">
+      <h3 className="mb-4 text-lg font-bold">Integrantes por grupo</h3>
       <div className="h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 4 }}>
@@ -108,8 +108,8 @@ function GroupsMoneyChart({ groups }: { groups: ChartGroup[] }) {
   if (data.length === 0) return null;
 
   return (
-    <div className="card p-4">
-      <h3 className="mb-4 font-semibold">Recaudado por grupo</h3>
+    <div className="card p-5">
+      <h3 className="mb-4 text-lg font-bold">Recaudado por grupo</h3>
       <div className="h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>

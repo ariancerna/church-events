@@ -1,20 +1,24 @@
 import Link from "next/link";
-import { KeyRound, ShieldAlert } from "lucide-react";
+import { ChevronDown, KeyRound, ShieldAlert } from "lucide-react";
 
+import { Avatar } from "@/components/avatar";
 import { DeleteButton } from "@/components/delete-button";
 import { DismissResetRequestButton } from "@/components/dismiss-reset-request-button";
-import { UserDialog } from "@/components/user-dialog";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { Page } from "@/components/page";
+import { UserDialog, type EditableUser } from "@/components/user-dialog";
 import { getPendingPasswordResetRequests, getUsers } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { requirePageManager } from "@/lib/page-guards";
 import { ROLE_LABEL, canViewUserLog } from "@/lib/permissions";
 
-const ROLE_CHIP = {
-  ADMIN: "bg-primary text-white ring-primary",
-  PASTOR: "bg-accent/12 text-brand ring-accent/30",
-  LEADER: "bg-surface-2 text-fg ring-line",
-} as const;
+type User = Awaited<ReturnType<typeof getUsers>>[number];
+type ResetRequest = Awaited<ReturnType<typeof getPendingPasswordResetRequests>>[number];
+
+const ROLES = [
+  { role: "ADMIN", title: "Administradores", can: "Crean eventos, grupos y usuarios, y ven todo." },
+  { role: "PASTOR", title: "Pastores", can: "Ven todos los eventos, grupos, integrantes y estadísticas, pero no modifican nada." },
+  { role: "LEADER", title: "Líderes", can: "Ven solo los grupos que les asignaste, y ahí registran integrantes y pagos." },
+] as const;
 
 export default async function UsersPage() {
   const currentUser = await requirePageManager();
@@ -24,194 +28,182 @@ export default async function UsersPage() {
   ]);
 
   return (
-    <>
-      <PageHeader
-        title="Usuarios"
-        subtitle="Cada persona entra con su propio usuario y contraseña."
-        action={
-          <div className="flex flex-wrap gap-2">
-            {canViewUserLog(currentUser.role) ? (
-              <Link
-                href="/admin/usuarios/registro"
-                className="btn-secondary btn-sm"
-              >
-                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                Ver registro
-              </Link>
-            ) : null}
-            <UserDialog label="Nuevo usuario" />
-          </div>
-        }
-      />
+    <Page
+      title="Usuarios"
+      meta="Cada persona entra con su propio usuario y contraseña."
+      actions={
+        <>
+          <UserDialog label="Nuevo usuario" className="btn-hero" />
+          {canViewUserLog(currentUser.role) ? (
+            <Link href="/admin/usuarios/registro" className="btn-glass">
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              Ver registro
+            </Link>
+          ) : null}
+        </>
+      }
+    >
+      <div className="space-y-10">
+        {resetRequests.length > 0 ? (
+          <ResetRequests requests={resetRequests} users={users} />
+        ) : null}
 
-      {resetRequests.length > 0 ? (
-        <section className="card mb-6 border-amber-500/40 p-4">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <KeyRound className="h-4 w-4 text-warn" aria-hidden="true" />
-            Olvidaron su contraseña ({resetRequests.length})
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Reconoce a la persona antes de darle acceso. Al ponerle una
-            contraseña nueva, su solicitud desaparece sola de esta lista.
-          </p>
+        {ROLES.map(({ role, title }) => {
+          const people = users.filter((user) => user.role === role);
+          if (people.length === 0) return null;
+          return (
+            <section key={role}>
+              <h2 className="section-title mb-3">
+                {title}{" "}
+                <span className="font-semibold text-muted">({people.length})</span>
+              </h2>
+              <ul className="list">
+                {people.map((user) => (
+                  <li key={user.id}>
+                    <UserRow user={user} isSelf={user.id === currentUser.id} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
 
-          <ul className="mt-4 space-y-3">
-            {resetRequests.map((request) => {
-              // El diálogo de edición necesita el usuario entero (rol, correo,
-              // estado), y esa lista ya está arriba: sacarlo de ahí evita una
-              // segunda consulta por cada solicitud.
-              const requestedBy = request.user;
-              const account = requestedBy
-                ? users.find((u) => u.id === requestedBy.id)
-                : undefined;
-
-              return (
-                <li
-                  key={request.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-lg bg-surface-2 p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold">
-                      {requestedBy ? (
-                        requestedBy.name
-                      ) : (
-                        <span className="text-muted">
-                          No coincide con ningún usuario
-                        </span>
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-sm text-muted">
-                      Escribió:{" "}
-                      <span className="font-mono break-all">
-                        {request.identifier}
-                      </span>{" "}
-                      · {formatDate(request.createdAt)}
-                    </p>
-                    {request.note ? (
-                      <p className="mt-1.5 whitespace-pre-line text-sm">
-                        “{request.note}”
-                      </p>
-                    ) : null}
-                    {requestedBy && !requestedBy.active ? (
-                      <p className="mt-1.5 text-sm font-medium text-bad">
-                        Ojo: este usuario está inactivo. Aunque le cambies la
-                        contraseña no podrá entrar hasta que lo actives.
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex gap-2">
-                    {account ? (
-                      <UserDialog
-                        user={{
-                          id: account.id,
-                          name: account.name,
-                          username: account.username,
-                          email: account.email,
-                          role: account.role,
-                          active: account.active,
-                        }}
-                        label="Cambiar contraseña"
-                        className="btn-primary btn-sm"
-                      />
-                    ) : null}
-                    <DismissResetRequestButton
-                      id={request.id}
-                      identifier={request.identifier}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {users.length === 0 ? (
-        <EmptyState title="No hay usuarios" />
-      ) : (
-        <ul className="space-y-3">
-          {users.map((user) => {
-            const isSelf = user.id === currentUser.id;
-            return (
-              <li key={user.id} className="card p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold">{user.name}</p>
-                      <span className={`chip ${ROLE_CHIP[user.role]}`}>
-                        {ROLE_LABEL[user.role]}
-                      </span>
-                      {isSelf ? (
-                        <span className="chip bg-surface-2 text-muted ring-line">
-                          tú
-                        </span>
-                      ) : null}
-                      {!user.active ? (
-                        <span className="chip bg-red-500/12 text-bad ring-red-500/30">
-                          inactivo
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-1 text-sm text-muted">
-                      Usuario: <span className="font-mono">{user.username}</span>
-                      {user.role === "LEADER"
-                        ? ` · ${user.groupCount} grupo(s) asignado(s)`
-                        : ""}
-                    </p>
-                    {user.email ? (
-                      <p className="text-sm text-muted">
-                        Correo:{" "}
-                        <span className="font-mono break-all">{user.email}</span>
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <UserDialog
-                      user={{
-                        id: user.id,
-                        name: user.name,
-                        username: user.username,
-                        email: user.email,
-                        role: user.role,
-                        active: user.active,
-                      }}
-                      label="Editar"
-                      className="btn-secondary btn-sm"
-                    />
-                    {!isSelf ? (
-                      <DeleteButton
-                        url={`/api/users/${user.id}`}
-                        title="Eliminar usuario"
-                        description={`Se eliminará el usuario de ${user.name}. Los grupos que lideraba NO se borran: quedan sin líder para que asignes a otra persona.`}
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <div className="card mt-6 p-4 text-sm text-muted">
-        <p className="mb-1 font-semibold text-fg">Cómo funcionan los roles</p>
-        <ul className="list-inside list-disc space-y-1">
-          <li>
-            <strong>Administrador:</strong> crea eventos, grupos y usuarios, y ve
-            todo.
-          </li>
-          <li>
-            <strong>Pastor:</strong> ve todos los eventos, grupos, integrantes y
-            estadísticas, pero no modifica nada.
-          </li>
-          <li>
-            <strong>Líder:</strong> ve únicamente los grupos que le asignaste y
-            registra pagos e integrantes de esos grupos.
-          </li>
-        </ul>
+        <details className="group card">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 font-semibold [&::-webkit-details-marker]:hidden">
+            Qué puede hacer cada rol
+            <ChevronDown
+              className="h-5 w-5 text-muted transition group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <dl className="space-y-3 border-t border-line px-5 py-4 text-sm">
+            {ROLES.map(({ role, title, can }) => (
+              <div key={role}>
+                <dt className="font-semibold">{title}</dt>
+                <dd className="text-muted">{can}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       </div>
-    </>
+    </Page>
+  );
+}
+
+function toEditable({ id, name, username, email, role, active }: User): EditableUser {
+  return { id, name, username, email, role, active };
+}
+
+function UserRow({ user, isSelf }: { user: User; isSelf: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
+      <div className="flex min-w-0 flex-1 basis-64 items-center gap-3 sm:gap-4">
+        <Avatar name={user.name} tone={user.active ? "brand" : "neutral"} />
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 break-words font-semibold">{user.name}</span>
+            {isSelf ? (
+              <span className="chip bg-surface-2 text-muted ring-line">tú</span>
+            ) : null}
+            {!user.active ? (
+              <span className="chip bg-red-500/12 text-bad ring-red-500/30">inactivo</span>
+            ) : null}
+          </p>
+          <p className="mt-0.5 break-words text-sm text-muted">
+            {user.username}
+            {user.role === "LEADER"
+              ? ` · ${user.groupCount} ${user.groupCount === 1 ? "grupo" : "grupos"}`
+              : ""}
+          </p>
+          {user.email ? (
+            <p className="break-all text-sm text-muted">{user.email}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex gap-2 pl-[3.25rem] sm:pl-0">
+        <UserDialog
+          user={toEditable(user)}
+          label="Editar"
+          className="btn-secondary btn-sm"
+        />
+        {!isSelf ? (
+          <DeleteButton
+            url={`/api/users/${user.id}`}
+            title="Eliminar usuario"
+            description={`Se eliminará el usuario de ${user.name}. Los grupos que lideraba NO se borran: quedan sin líder para que asignes a otra persona.`}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ResetRequests({ requests, users }: { requests: ResetRequest[]; users: User[] }) {
+  return (
+    <section>
+      <h2 className="section-title flex items-center gap-2">
+        <KeyRound className="h-5 w-5 text-warn" aria-hidden="true" />
+        Olvidaron su contraseña ({requests.length})
+      </h2>
+      <p className="mb-3 mt-0.5 text-sm text-muted">
+        Reconoce a la persona antes de darle acceso. Al ponerle una contraseña nueva, su
+        solicitud desaparece sola de esta lista.
+      </p>
+
+      <ul className="list border-amber-500/50">
+        {requests.map((request) => {
+          // El diálogo de edición necesita el usuario entero (rol, correo,
+          // estado), y esa lista ya está arriba: sacarlo de ahí evita una
+          // segunda consulta por cada solicitud.
+          const requestedBy = request.user;
+          const account = requestedBy
+            ? users.find((u) => u.id === requestedBy.id)
+            : undefined;
+
+          return (
+            <li
+              key={request.id}
+              className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 p-4 sm:px-5"
+            >
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="break-words font-semibold">
+                  {requestedBy ? requestedBy.name : "No coincide con ningún usuario"}
+                </p>
+                <p className="mt-0.5 text-sm text-muted">
+                  Escribió: <span className="break-all">{request.identifier}</span> ·{" "}
+                  {formatDate(request.createdAt)}
+                </p>
+                {request.note ? (
+                  <p className="mt-1.5 whitespace-pre-line break-words text-sm">
+                    “{request.note}”
+                  </p>
+                ) : null}
+                {requestedBy && !requestedBy.active ? (
+                  <p className="mt-1.5 text-sm font-medium text-bad">
+                    Ojo: este usuario está inactivo. Aunque le cambies la contraseña no
+                    podrá entrar hasta que lo actives.
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {account ? (
+                  <UserDialog
+                    user={toEditable(account)}
+                    label="Cambiar contraseña"
+                    className="btn-primary btn-sm"
+                  />
+                ) : null}
+                <DismissResetRequestButton
+                  id={request.id}
+                  identifier={request.identifier}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

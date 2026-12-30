@@ -11,63 +11,47 @@
       Los colores están escritos a mano por la misma razón.
     -->
     <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f6f8fb;
-        --fg: #141a29;
-        --muted: #48526b;
-        --card: #ffffff;
-        --line: #e0e5ee;
-        --brand: #2a6199;
-      }
+      :root { color-scheme: light dark; --1: #2a6199; --2: #254f7c; --3: #172b44; }
       @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #0a0e1a;
-          --fg: #eef1f6;
-          --muted: #96a1b8;
-          --card: #101523;
-          --line: #202839;
-        }
+        :root { --1: #1c3a5c; --2: #172b44; --3: #0e1626; }
       }
       * { box-sizing: border-box; }
       body {
         margin: 0;
         min-height: 100dvh;
-        display: grid;
-        place-items: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
         padding: 1.5rem;
-        background: var(--bg);
-        color: var(--fg);
+        background: linear-gradient(var(--1), var(--2) 13rem, var(--3) 36rem) var(--3);
+        color: #fff;
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         line-height: 1.5;
       }
-      .card {
-        width: 100%;
-        max-width: 26rem;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 1rem;
-        padding: 2rem 1.5rem;
-        text-align: center;
+      h1 {
+        font-size: 2.25rem;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        margin: 1.5rem 0 0.75rem;
       }
-      img { width: 88px; height: 88px; }
-      h1 { font-size: 1.25rem; margin: 1rem 0 0.5rem; }
-      p { color: var(--muted); margin: 0 0 1.5rem; }
+      p { color: #dfeafa; margin: 0 0 2rem; max-width: 26rem; }
+      img { width: 72px; height: 72px; border-radius: 18px; }
       button {
         font: inherit;
-        font-weight: 600;
-        color: #fff;
-        background: var(--brand);
+        font-weight: 700;
+        color: #141a29;
+        background: #fff;
         border: 0;
         border-radius: 999px;
-        padding: 0.75rem 1.5rem;
-        min-height: 44px;
+        padding: 0.75rem 1.75rem;
+        min-height: 48px;
         cursor: pointer;
       }
     </style>
   </head>
   <body>
-    <main class="card">
+    <main>
       <img src="/icons/icon-192.png" alt="" />
       <h1>Sin conexión</h1>
       <p>

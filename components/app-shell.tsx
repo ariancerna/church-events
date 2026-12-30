@@ -2,24 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import {
   CalendarDays,
   ChartColumn,
   LogOut,
-  Menu,
   ScrollText,
-  UserCircle,
+  UserRound,
   Users,
   UsersRound,
-  X,
 } from "lucide-react";
 
+import { signOutAction } from "@/app/actions/auth";
+import { Avatar } from "@/components/avatar";
 import { CrownMark } from "@/components/logo";
 import { NavigationSkeleton } from "@/components/navigation-skeleton";
 import { InstallButton } from "@/components/pwa";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { signOutAction } from "@/app/actions/auth";
+import { ThemeButton } from "@/components/theme-toggle";
 import { APP_NAME, CHURCH_NAME } from "@/lib/branding";
 
 /**
@@ -50,161 +48,122 @@ type Props = {
   children: React.ReactNode;
 };
 
+/**
+ * El marco azul que rodea toda la app. En el celular el menú es una barra al
+ * alcance del pulgar; en la computadora, una columna a la izquierda.
+ */
 export function AppShell({ user, home, nav, children }: Props) {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  // Al navegar, cerramos el menú desplegable del celular.
-  useEffect(() => setMenuOpen(false), [pathname]);
 
   // Recién entrado, la dirección se queda en "/" aunque ya se vea el panel.
   const isActive = (href: string) =>
     href === home
-      ? pathname === href || pathname === "/"
+      ? pathname === "/" ||
+        pathname === href ||
+        // Los eventos y los grupos cuelgan del inicio de cada sección.
+        pathname.startsWith(`${href}/eventos/`) ||
+        pathname.startsWith(`${href}/grupos/`)
       : pathname.startsWith(href);
 
+  const brand = (
+    <Link href={home} className="flex min-w-0 items-center gap-2.5 rounded-lg">
+      <CrownMark className="h-8 shrink-0" />
+      <span className="min-w-0 leading-tight">
+        <span className="block font-display text-[17px] font-bold tracking-tight">
+          {APP_NAME}
+        </span>
+        <span className="on-frame block truncate text-xs md:text-[11px]">{CHURCH_NAME}</span>
+      </span>
+    </Link>
+  );
+
   return (
-    <div className="min-h-dvh">
+    <div className="frame flex min-h-dvh flex-col md:pl-64 print:p-0">
       {/* print:hidden -> al imprimir la hoja de QR no sale la navegación. */}
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-md print:hidden">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link href={home} className="flex items-center gap-2">
-            <CrownMark className="h-7 shrink-0" />
-            {/* En celular solo se ve la corona, pero el enlace conserva su nombre. */}
-            <span className="sr-only leading-tight sm:not-sr-only sm:flex sm:flex-col">
-              <span className="text-sm font-bold">{APP_NAME}</span>
-              <span className="text-[11px] text-muted">{CHURCH_NAME}</span>
+      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-8 md:hidden print:hidden">
+        {brand}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Solo aparece si el dispositivo puede instalarla y aún no lo está. */}
+          <InstallButton compact />
+          <ThemeButton />
+        </div>
+      </div>
+
+      <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 flex-col gap-8 overflow-y-auto px-4 pb-5 pt-8 md:flex print:hidden">
+        <div className="px-2">{brand}</div>
+
+        <nav className="flex flex-col gap-1" aria-label="Secciones">
+          {nav.map((item) => {
+            const Icon = NAV_ICONS[item.icon];
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-2xl px-3.5 text-[15px] font-semibold transition ${
+                  active ? "bg-white/18 text-white" : "on-frame hover:bg-white/10"
+                }`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto space-y-3">
+          <InstallButton />
+          <Link
+            href="/perfil"
+            aria-current={pathname === "/perfil" ? "page" : undefined}
+            className={`flex items-center gap-3 rounded-2xl p-2 transition ${
+              pathname === "/perfil" ? "bg-white/18" : "hover:bg-white/10"
+            }`}
+          >
+            <Avatar name={user.name} tone="frame" />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-semibold">{user.name}</span>
+              <span className="on-frame block text-xs">{user.role} · Mi perfil</span>
             </span>
           </Link>
-
-          <nav className="hidden items-center gap-1 md:flex">
-            {nav.map((item) => {
-              const Icon = NAV_ICONS[item.icon];
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
-                    isActive(item.href)
-                      ? "bg-surface-2 text-fg"
-                      : "text-muted hover:bg-surface-2 hover:text-fg"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-2">
-            {/* Solo aparece si el dispositivo puede instalarla y aún no lo está. */}
-            <InstallButton />
-            <ThemeToggle />
-
-            <div className="hidden items-center gap-2 md:flex">
-              <Link
-                href="/perfil"
-                title="Mi perfil"
-                className={`flex items-center gap-2 rounded-full py-1.5 pl-2 pr-3.5 transition ${
-                  pathname === "/perfil"
-                    ? "bg-surface-2 text-fg"
-                    : "hover:bg-surface-2"
-                }`}
-              >
-                <UserCircle className="h-6 w-6 shrink-0" aria-hidden="true" />
-                <span className="text-left leading-tight">
-                  <span className="block text-sm font-semibold">{user.name}</span>
-                  <span className="block text-xs text-muted">{user.role}</span>
-                </span>
-              </Link>
-              <SignOutButton />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-expanded={menuOpen}
-              aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-fg md:hidden"
-            >
-              {menuOpen ? (
-                <X className="h-5 w-5" aria-hidden="true" />
-              ) : (
-                <Menu className="h-5 w-5" aria-hidden="true" />
-              )}
-            </button>
+          <div className="flex gap-2">
+            <form action={signOutAction} className="flex-1">
+              <button type="submit" className="btn-glass btn-sm w-full">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Cerrar sesión
+              </button>
+            </form>
+            <ThemeButton />
           </div>
         </div>
+      </aside>
 
-        {menuOpen ? (
-          <div className="border-t border-line bg-surface px-4 py-3 md:hidden">
-            <nav className="flex flex-col gap-1">
-              {nav.map((item) => {
-                const Icon = NAV_ICONS[item.icon];
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${
-                      isActive(item.href)
-                        ? "bg-surface-2 text-fg"
-                        : "text-fg hover:bg-surface-2"
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
-              <Link
-                href="/perfil"
-                className={`-ml-3 flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 transition ${
-                  pathname === "/perfil"
-                    ? "bg-surface-2 text-fg"
-                    : "hover:bg-surface-2"
-                }`}
-              >
-                <UserCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 leading-tight">
-                  <span className="block truncate text-sm font-semibold">
-                    {user.name}
-                  </span>
-                  <span className="block text-xs text-muted">
-                    {user.role} · Mi perfil
-                  </span>
-                </span>
-              </Link>
-              <SignOutButton withLabel />
-            </div>
-          </div>
-        ) : null}
-      </header>
-
-      <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col">{children}</main>
       <NavigationSkeleton />
-    </div>
-  );
-}
 
-function SignOutButton({ withLabel = false }: { withLabel?: boolean }) {
-  return (
-    <form action={signOutAction}>
-      <button
-        type="submit"
-        title="Cerrar sesión"
-        aria-label={withLabel ? undefined : "Cerrar sesión"}
-        className={
-          withLabel
-            ? "btn-secondary btn-sm"
-            : "flex h-9 w-9 items-center justify-center rounded-full border border-line text-muted transition hover:text-fg"
-        }
+      <nav
+        aria-label="Secciones"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-between gap-0.5 rounded-[1.75rem] border border-line bg-surface/90 p-1.5 text-fg shadow-[0_12px_40px_-12px_#0a0e1a66] backdrop-blur-lg md:hidden print:hidden"
       >
-        <LogOut className="h-4 w-4" aria-hidden="true" />
-        {withLabel ? "Cerrar sesión" : null}
-      </button>
-    </form>
+        {[...nav, { href: "/perfil", label: "Perfil", icon: null }].map((item) => {
+          const Icon = item.icon ? NAV_ICONS[item.icon] : UserRound;
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-[3.25rem] flex-auto flex-col items-center justify-center gap-1 rounded-[1.375rem] px-1 text-[11px] font-semibold leading-none transition ${
+                active ? "bg-primary text-white" : "text-muted hover:text-fg"
+              }`}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

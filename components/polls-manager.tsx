@@ -14,7 +14,9 @@ import {
 
 import { api } from "@/lib/api-client";
 import { FormError, Modal } from "@/components/modal";
+import { SectionHeader } from "@/components/page";
 import { ShareLink } from "@/components/share-link";
+import { EmptyState } from "@/components/ui";
 import type { PollDTO } from "@/lib/types";
 import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 
@@ -56,30 +58,27 @@ export function PollsManager({
   }
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            Encuestas <span className="text-muted">({polls.length})</span>
-          </h2>
-          <p className="text-sm text-muted">
-            Votaciones para animar el evento. Cada una tiene su propio enlace.
-          </p>
-        </div>
-        {canManage ? (
-          <PollDialog eventId={eventId} label="Nueva encuesta" onSaved={onSaved} />
-        ) : null}
-      </div>
+    <section>
+      <SectionHeader
+        title="Encuestas"
+        count={polls.length}
+        description="Votaciones para animar el evento. Cada una tiene su propio enlace."
+        action={
+          canManage ? (
+            <PollDialog eventId={eventId} label="Nueva encuesta" onSaved={onSaved} />
+          ) : null
+        }
+      />
 
       {polls.length === 0 ? (
-        <div className="card px-6 py-10 text-center">
-          <p className="font-semibold">Todavía no hay encuestas</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
-            {canManage
+        <EmptyState
+          title="Todavía no hay encuestas"
+          description={
+            canManage
               ? 'Crea una, por ejemplo "¿Quién crees que gana el campamento?", y compártela por WhatsApp cuando quieras abrirla.'
-              : "El pastor o el administrador todavía no ha creado ninguna."}
-          </p>
-        </div>
+              : "El pastor o el administrador todavía no ha creado ninguna."
+          }
+        />
       ) : (
         <ul className="space-y-4">
           {polls.map((poll) => (
@@ -158,16 +157,16 @@ function PollCard({
   const showResults = poll.results.length > 0 && (poll.totalVotes > 0 || canManage);
 
   return (
-    <div className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="card p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-semibold">{poll.question}</h3>
+          <h3 className="break-words text-xl font-bold leading-tight">{poll.question}</h3>
           <p className="mt-0.5 text-sm text-muted">
             {poll.totalVotes} {poll.totalVotes === 1 ? "voto" : "votos"}
           </p>
         </div>
         <span
-          className={`chip ${
+          className={`chip shrink-0 ${
             poll.isActive
               ? "bg-emerald-500/12 text-ok ring-emerald-500/30"
               : "bg-surface-2 text-muted ring-line"
@@ -178,7 +177,7 @@ function PollCard({
       </div>
 
       {showResults ? (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-5 space-y-3">
           {ordered.map((r, index) => (
             <li key={r.groupId}>
               <div className="mb-1 flex items-center justify-between gap-3 text-sm">
@@ -222,7 +221,7 @@ function PollCard({
                   ) : null}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-line">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
                 <div
                   className="h-full rounded-full bg-accent transition-[width]"
                   style={{ width: `${r.percent}%` }}
@@ -246,8 +245,9 @@ function PollCard({
         </p>
       ) : null}
 
-      <div className="mt-4">
+      <div className="mt-5 border-t border-line pt-5">
         <ShareLink
+          plain
           path={`/votar/${poll.votingCode}`}
           label="Enlace público para votar"
           message={`${poll.question} — ${eventName}. ¡Vota aquí!`}
@@ -351,7 +351,7 @@ function DeletePoll({
               </button>
               <button
                 type="button"
-                className="btn-danger"
+                className="btn-danger-solid"
                 onClick={onDelete}
                 disabled={busy}
               >

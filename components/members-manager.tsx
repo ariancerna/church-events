@@ -4,15 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentStatus } from "@prisma/client";
 import {
   Check,
+  ChevronDown,
   LoaderCircle,
-  Plus,
   RotateCw,
+  Search,
   Trash2,
   TriangleAlert,
+  UserPlus,
 } from "lucide-react";
 
+import { Avatar } from "@/components/avatar";
 import type { Confirmed } from "@/components/group-workspace";
 import { FormError, Modal } from "@/components/modal";
+import { SectionHeader } from "@/components/page";
 import { EmptyState, MemberPaymentProgress, PaymentChip } from "@/components/ui";
 import { ApiError, api } from "@/lib/api-client";
 import { PAYMENT_LABEL, formatCurrency } from "@/lib/format";
@@ -49,6 +53,14 @@ type Props = {
 
 const DEBOUNCE_MS = 700;
 
+const STATUSES = ["UNPAID", "PARTIAL", "PAID"] as const;
+
+const FILTERS = [
+  { id: "todos", label: "Todos", matches: () => true },
+  { id: "deben", label: "Deben", matches: (m: MemberDTO) => m.paymentStatus !== "PAID" },
+  { id: "pagaron", label: "Pagaron", matches: (m: MemberDTO) => m.paymentStatus === "PAID" },
+] as const;
+
 // El pago y los datos de cada persona se guardan por separado: un nombre vacío
 // que el servidor rechace no puede arrastrar consigo un pago que sí es válido.
 const paymentKey = (id: string) => `${id}:pago`;
@@ -72,6 +84,7 @@ export function MembersManager({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
+  const [filterId, setFilterId] = useState<(typeof FILTERS)[number]["id"]>("todos");
 
   /** La casilla donde está el cursor: no se le cambia el texto a nadie en la mano. */
   const focused = useRef<string | null>(null);
@@ -221,9 +234,23 @@ export function MembersManager({
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter((m) => m.name.toLowerCase().includes(q));
-  }, [members, query]);
+    const { matches } = FILTERS.find((f) => f.id === filterId)!;
+    return members.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) &&
+        // A quien se tiene abierto no se le esconde al cobrarle: hay que poder
+        // ver que el pago quedó guardado.
+        (matches(m) || expanded[m.id]),
+    );
+  }, [members, query, filterId, expanded]);
+
+  function toggle(id: string) {
+    // Al cerrar la ficha se quitan sus casillas, y en el iPhone eso ocurre sin
+    // que la que tenía el cursor avise de que lo perdió.
+    const [focusedId, field] = focused.current?.split(":") ?? [];
+    if (expanded[id] && focusedId === id) onBlur(id, field as Field);
+    setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  }
 
   function onText(id: string, field: Field, text: string) {
     setDrafts((d) => ({ ...d, [id]: { ...d[id], [field]: text } }));
@@ -289,24 +316,46 @@ export function MembersManager({
   }
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">
-          Integrantes{" "}
-          <span className="text-muted">({members.length})</span>
-        </h2>
-        {canEdit ? <AddMemberButton groupId={groupId} onCreated={onAdded} /> : null}
-      </div>
+    <section>
+      <SectionHeader
+        title="Integrantes"
+        count={members.length}
+        action={canEdit ? <AddMemberButton groupId={groupId} onCreated={onAdded} /> : null}
+      />
 
-      {members.length > 6 ? (
-        <input
-          type="search"
-          className="input"
-          placeholder="Buscar por nombre…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Buscar integrante"
-        />
+      {members.length > 0 ? (
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar integrantes">
+            {FILTERS.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                aria-pressed={filterId === filter.id}
+                onClick={() => setFilterId(filter.id)}
+                className={`pill ${filterId === filter.id ? "pill-active" : ""}`}
+              >
+                {filter.label}
+                <span className="tabular-nums">{members.filter(filter.matches).length}</span>
+              </button>
+            ))}
+          </div>
+          {members.length > 6 ? (
+            <div className="relative flex-1 sm:max-w-xs sm:ml-auto">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                className="input pl-10"
+                placeholder="Buscar por nombre"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Buscar integrante"
+              />
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {members.length === 0 ? (
@@ -319,43 +368,60 @@ export function MembersManager({
           }
         />
       ) : visible.length === 0 ? (
-        <EmptyState title="Ningún integrante coincide con la búsqueda" />
+        <EmptyState
+          title={
+            query.trim()
+              ? "Nadie coincide con la búsqueda"
+              : filterId === "deben"
+                ? "Nadie debe nada"
+                : "Todavía nadie ha pagado"
+          }
+        />
       ) : (
-        <ul className="space-y-3">
+        <ul className="list">
           {visible.map((member) => {
             const keys = [paymentKey(member.id), detailsKey(member.id)];
+            const open = !!expanded[member.id];
             return (
-              <li key={member.id} className="card p-4">
-                {canEdit ? (
-                  <EditableRow
-                    member={member}
-                    draft={drafts[member.id] ?? {}}
-                    saveState={combineStates(keys.map((k) => state[k] ?? "idle"))}
-                    savingPayment={state[keys[0]] === "saving"}
-                    errors={[
-                      ...keys
-                        .filter((k) => errors[k])
-                        .map((k) => ({ message: errors[k], retry: () => queue.retry(k) })),
-                      ...(errors[deleteKey(member.id)]
-                        ? [{ message: errors[deleteKey(member.id)] }]
-                        : []),
-                    ]}
-                    expanded={!!expanded[member.id]}
-                    feeAmount={feeAmount}
-                    onToggleExpanded={() =>
-                      setExpanded((e) => ({ ...e, [member.id]: !e[member.id] }))
-                    }
-                    onText={(field, text) => onText(member.id, field, text)}
-                    onFocusField={(field) =>
-                      (focused.current = `${member.id}:${field}`)
-                    }
-                    onBlurField={(field) => onBlur(member.id, field)}
-                    onStatus={(status) => onStatusChange(member, status)}
-                    onDelete={() => onDelete(member.id)}
-                  />
-                ) : (
-                  <ReadOnlyRow row={member} feeAmount={feeAmount} />
-                )}
+              <li key={member.id}>
+                <MemberRow
+                  member={member}
+                  feeAmount={feeAmount}
+                  saveState={combineStates(keys.map((k) => state[k] ?? "idle"))}
+                  open={open}
+                  onToggle={() => toggle(member.id)}
+                />
+
+                {/* Se ve aunque la ficha esté cerrada: un pago que no se guardó
+                    no puede quedar escondido. */}
+                {keys
+                  .filter((k) => errors[k])
+                  .map((k) => (
+                    <RowError key={k} message={errors[k]} onRetry={() => queue.retry(k)} />
+                  ))}
+
+                {open ? (
+                  <div className="px-4 pb-5 sm:pl-[4.75rem] sm:pr-5">
+                    {canEdit ? (
+                      <MemberEditor
+                        member={member}
+                        draft={drafts[member.id] ?? {}}
+                        savingPayment={state[keys[0]] === "saving"}
+                        deleteError={errors[deleteKey(member.id)]}
+                        feeAmount={feeAmount}
+                        onText={(field, text) => onText(member.id, field, text)}
+                        onFocusField={(field) =>
+                          (focused.current = `${member.id}:${field}`)
+                        }
+                        onBlurField={(field) => onBlur(member.id, field)}
+                        onStatus={(status) => onStatusChange(member, status)}
+                        onDelete={() => onDelete(member.id)}
+                      />
+                    ) : (
+                      <MemberDetails member={member} feeAmount={feeAmount} />
+                    )}
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -383,15 +449,98 @@ function describePayment({ amountPaid, paymentStatus }: MemberPatch): string {
     .join(", ");
 }
 
-function EditableRow({
+const AVATAR_TONE = { PAID: "ok", PARTIAL: "warn", UNPAID: "neutral" } as const;
+
+/** La fila cerrada: quién es, cuánto lleva pagado y si se está guardando algo. */
+function MemberRow({
+  member,
+  feeAmount,
+  saveState,
+  open,
+  onToggle,
+}: {
+  member: MemberDTO;
+  feeAmount: number | null;
+  saveState: SaveState;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const saving = SAVE_TEXT[saveState];
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-surface-2 sm:gap-4 sm:px-5"
+      >
+        <Avatar name={member.name} tone={AVATAR_TONE[member.paymentStatus]} />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 break-words font-semibold leading-snug">
+            {member.name}
+          </span>
+          <span className="mt-0.5 block text-sm tabular-nums text-muted">
+            {saving ? (
+              <span className={`inline-flex items-center gap-1 font-semibold ${saving.className}`}>
+                <saving.Icon
+                  className={`h-3.5 w-3.5 ${saveState === "saving" ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                {saving.text}
+              </span>
+            ) : (
+              <>
+                {formatCurrency(member.amountPaid)}
+                {feeAmount ? ` de ${formatCurrency(feeAmount)}` : ""}
+              </>
+            )}
+          </span>
+        </span>
+        <PaymentChip status={member.paymentStatus} />
+        <ChevronDown
+          className={`h-5 w-5 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+      {/* Lo mismo, para lectores de pantalla: dentro del botón no se anuncia. */}
+      <span role="status" className="sr-only">
+        {saving ? `${member.name}: ${saving.text}` : ""}
+      </span>
+    </>
+  );
+}
+
+const SAVE_TEXT = {
+  idle: null,
+  saving: { text: "Guardando…", className: "text-muted", Icon: LoaderCircle },
+  saved: { text: "Guardado", className: "text-ok", Icon: Check },
+  error: { text: "No se guardó", className: "text-bad", Icon: TriangleAlert },
+} as const;
+
+function RowError({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-500/10 px-3.5 py-2.5 text-sm font-medium text-bad"
+    >
+      <span className="min-w-0 flex-1 basis-56">{message}</span>
+      {onRetry ? (
+        <button type="button" className="btn-secondary btn-sm" onClick={onRetry}>
+          <RotateCw className="h-4 w-4" aria-hidden="true" />
+          Reintentar
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** La ficha abierta: primero el pago, que es a lo que se viene; luego los datos. */
+function MemberEditor({
   member,
   draft,
-  saveState,
   savingPayment,
-  errors,
-  expanded,
+  deleteError,
   feeAmount,
-  onToggleExpanded,
   onText,
   onFocusField,
   onBlurField,
@@ -400,19 +549,16 @@ function EditableRow({
 }: {
   member: MemberDTO;
   draft: Draft;
-  saveState: SaveState;
   savingPayment: boolean;
-  errors: { message: string; retry?: () => void }[];
-  expanded: boolean;
+  deleteError?: string;
   feeAmount: number | null;
-  onToggleExpanded: () => void;
   onText: (field: Field, text: string) => void;
   onFocusField: (field: Field) => void;
   onBlurField: (field: Field) => void;
   onStatus: (status: PaymentStatus) => void;
   onDelete: () => void;
 }) {
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirming, setConfirming] = useState<"unpaid" | "delete" | null>(null);
 
   /** Lo que se está escribiendo o, si no hay nada a medias, lo guardado. */
   const field = (name: Field) => ({
@@ -423,50 +569,61 @@ function EditableRow({
     onBlur: () => onBlurField(name),
   });
 
+  function choose(status: PaymentStatus) {
+    // "No pagó" borra el monto, y aquí se toca sin querer más fácil que en una
+    // lista desplegable. Si hay dinero anotado, se pregunta.
+    if (status === "UNPAID" && member.amountPaid > 0) {
+      setConfirming("unpaid");
+      return;
+    }
+    setConfirming(null);
+    if (status !== member.paymentStatus) onStatus(status);
+  }
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <label className="sr-only" htmlFor={`name-${member.id}`}>
-            Nombre del integrante
-          </label>
-          <input
-            id={`name-${member.id}`}
-            className="input font-semibold"
-            {...field("name")}
-            maxLength={120}
-          />
-        </div>
-        <SaveIndicator state={saveState} />
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
         <div>
-          <label className="label text-xs" htmlFor={`status-${member.id}`}>
+          <p className="label" id={`status-label-${member.id}`}>
             Estado de pago
-          </label>
-          <select
+          </p>
+          {/* Marca lo guardado, no lo tocado: cambia cuando el servidor lo
+              confirma. Mientras tanto se ve apagado y arriba dice "Guardando…". */}
+          <div
             id={`status-${member.id}`}
-            // Enseña lo guardado, no lo elegido: cambia cuando el servidor lo
-            // confirma. Mientras tanto se ve apagado y arriba pone "Guardando…".
-            className={`input ${savingPayment ? "opacity-60" : ""}`}
+            role="group"
+            aria-labelledby={`status-label-${member.id}`}
             aria-busy={savingPayment}
-            value={member.paymentStatus}
-            onChange={(e) => onStatus(e.target.value as PaymentStatus)}
+            className={`grid grid-cols-3 gap-1 rounded-2xl bg-surface-2 p-1 transition ${
+              savingPayment ? "opacity-60" : ""
+            }`}
           >
-            <option value="PAID">{PAYMENT_LABEL.PAID}</option>
-            <option value="PARTIAL">{PAYMENT_LABEL.PARTIAL}</option>
-            <option value="UNPAID">{PAYMENT_LABEL.UNPAID}</option>
-          </select>
+            {STATUSES.map((status) => {
+              const active = member.paymentStatus === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => choose(status)}
+                  className={`min-h-10 rounded-xl px-1 text-sm font-semibold transition ${
+                    active ? "bg-primary text-white" : "text-muted hover:text-fg"
+                  }`}
+                >
+                  {PAYMENT_LABEL[status]}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div>
-          <label className="label text-xs" htmlFor={`amount-${member.id}`}>
+          <label className="label" htmlFor={`amount-${member.id}`}>
             Monto pagado (S/)
           </label>
           <input
             id={`amount-${member.id}`}
-            className="input tabular-nums"
+            className="input font-display text-xl font-bold"
             type="number"
             inputMode="decimal"
             step="0.01"
@@ -478,40 +635,61 @@ function EditableRow({
             }}
           />
         </div>
-
-        <div>
-          <label className="label text-xs" htmlFor={`phone-${member.id}`}>
-            Teléfono
-          </label>
-          <input
-            id={`phone-${member.id}`}
-            className="input"
-            type="tel"
-            inputMode="tel"
-            placeholder="987 654 321"
-            {...field("phone")}
-            maxLength={40}
-          />
-        </div>
       </div>
 
-      {/* Barra de avance del pago: solo se mueve cuando el pago está guardado. */}
+      {confirming === "unpaid" ? (
+        <Confirm
+          question={`Se borrarán los ${formatCurrency(member.amountPaid)} anotados.`}
+          yes="Sí, borrar el pago"
+          onNo={() => setConfirming(null)}
+          onYes={() => {
+            setConfirming(null);
+            onStatus("UNPAID");
+          }}
+        />
+      ) : null}
+
+      {/* Solo se mueve cuando el pago está guardado. */}
       <MemberPaymentProgress amountPaid={member.amountPaid} feeAmount={feeAmount} />
 
-      <button
-        type="button"
-        onClick={onToggleExpanded}
-        className="text-sm font-medium text-brand"
-        aria-expanded={expanded}
-      >
-        {expanded ? "Ocultar" : "Contacto de emergencia y notas"}
-      </button>
+      <details className="group rounded-2xl border border-line">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          Nombre, contacto y notas
+          <ChevronDown
+            className="h-4 w-4 text-muted transition group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
 
-      {expanded ? (
-        <div className="space-y-3 border-t border-line pt-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-4 border-t border-line p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="label text-xs" htmlFor={`ec-name-${member.id}`}>
+              <label className="label" htmlFor={`name-${member.id}`}>
+                Nombre completo
+              </label>
+              <input
+                id={`name-${member.id}`}
+                className="input"
+                {...field("name")}
+                maxLength={120}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor={`phone-${member.id}`}>
+                Teléfono
+              </label>
+              <input
+                id={`phone-${member.id}`}
+                className="input"
+                type="tel"
+                inputMode="tel"
+                placeholder="987 654 321"
+                {...field("phone")}
+                maxLength={40}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor={`ec-name-${member.id}`}>
                 Contacto de emergencia
               </label>
               <input
@@ -523,7 +701,7 @@ function EditableRow({
               />
             </div>
             <div>
-              <label className="label text-xs" htmlFor={`ec-phone-${member.id}`}>
+              <label className="label" htmlFor={`ec-phone-${member.id}`}>
                 Teléfono de emergencia
               </label>
               <input
@@ -539,133 +717,105 @@ function EditableRow({
           </div>
 
           <div>
-            <label className="label text-xs" htmlFor={`notes-${member.id}`}>
+            <label className="label" htmlFor={`notes-${member.id}`}>
               Notas
             </label>
             <textarea
               id={`notes-${member.id}`}
-              className="input min-h-16 resize-y"
+              className="input min-h-20 resize-y"
               placeholder="Alergias, observaciones, acuerdos de pago…"
               {...field("notes")}
               maxLength={1000}
             />
           </div>
 
-          <div className="flex justify-end">
-            {confirmingDelete ? (
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted">¿Eliminar a {member.name}?</span>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
-                  onClick={() => setConfirmingDelete(false)}
-                >
-                  No
-                </button>
-                <button type="button" className="btn-danger btn-sm" onClick={onDelete}>
-                  Sí, eliminar
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="btn-danger btn-sm"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                Eliminar integrante
-              </button>
-            )}
-          </div>
-        </div>
-      ) : null}
-
-      {errors.map(({ message, retry }) => (
-        <div
-          key={message}
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-bad"
-        >
-          <span className="min-w-0 flex-1 basis-56">{message}</span>
-          {retry ? (
-            <button type="button" className="btn-secondary btn-sm" onClick={retry}>
-              <RotateCw className="h-4 w-4" aria-hidden="true" />
-              Reintentar
+          {confirming === "delete" ? (
+            <Confirm
+              question={`¿Eliminar a ${member.name}?`}
+              yes="Sí, eliminar"
+              onNo={() => setConfirming(null)}
+              onYes={onDelete}
+            />
+          ) : (
+            <button
+              type="button"
+              className="btn-danger btn-sm"
+              onClick={() => setConfirming("delete")}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Eliminar integrante
             </button>
-          ) : null}
+          )}
+          <FormError message={deleteError ?? null} />
         </div>
-      ))}
+      </details>
     </div>
   );
 }
 
-function ReadOnlyRow({
-  row,
-  feeAmount,
+/** Una pregunta en el mismo sitio, sin abrir otra ventana. */
+function Confirm({
+  question,
+  yes,
+  onYes,
+  onNo,
 }: {
-  row: MemberDTO;
-  feeAmount: number | null;
+  question: string;
+  yes: string;
+  onYes: () => void;
+  onNo: () => void;
 }) {
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold">{row.name}</p>
-          <div className="mt-1 space-y-0.5 text-sm text-muted">
-            {row.phone ? <p>Tel: {row.phone}</p> : null}
-            {row.emergencyContactName || row.emergencyContactPhone ? (
-              <p>
-                Emergencia: {row.emergencyContactName ?? "—"}
-                {row.emergencyContactPhone ? ` · ${row.emergencyContactPhone}` : ""}
-              </p>
-            ) : null}
-            {row.notes ? <p className="italic">{row.notes}</p> : null}
-          </div>
-        </div>
-        <PaymentChip status={row.paymentStatus} />
-      </div>
-
-      <MemberPaymentProgress amountPaid={row.amountPaid} feeAmount={feeAmount} />
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-500/10 px-3.5 py-2.5"
+    >
+      <span className="min-w-0 flex-1 basis-48 text-sm font-medium">{question}</span>
+      <span className="flex gap-2">
+        <button type="button" className="btn-secondary btn-sm" onClick={onNo}>
+          No
+        </button>
+        <button type="button" className="btn-danger-solid btn-sm" onClick={onYes}>
+          {yes}
+        </button>
+      </span>
     </div>
   );
 }
 
-function SaveIndicator({ state }: { state: SaveState }) {
-  if (state === "idle") return <span className="w-24" aria-hidden="true" />;
+/** La ficha para quien solo mira. */
+function MemberDetails({
+  member,
+  feeAmount,
+}: {
+  member: MemberDTO;
+  feeAmount: number | null;
+}) {
+  const emergency = [member.emergencyContactName, member.emergencyContactPhone]
+    .filter(Boolean)
+    .join(" · ");
+  const rows = [
+    { label: "Teléfono", value: member.phone },
+    { label: "Emergencia", value: emergency },
+    { label: "Notas", value: member.notes },
+  ].filter((row) => row.value);
 
-  const map = {
-    saving: {
-      text: "Guardando…",
-      className: "text-muted",
-      Icon: LoaderCircle,
-      spin: true,
-    },
-    saved: {
-      text: "Guardado",
-      className: "text-ok",
-      Icon: Check,
-      spin: false,
-    },
-    error: {
-      text: "Error",
-      className: "text-bad",
-      Icon: TriangleAlert,
-      spin: false,
-    },
-  } as const;
-
-  const { text, className, Icon, spin } = map[state];
   return (
-    <span
-      role="status"
-      className={`flex w-24 shrink-0 items-center justify-end gap-1 pt-3 text-xs font-semibold ${className}`}
-    >
-      <Icon
-        className={`h-3.5 w-3.5 ${spin ? "animate-spin" : ""}`}
-        aria-hidden="true"
-      />
-      {text}
-    </span>
+    <div className="space-y-4">
+      <MemberPaymentProgress amountPaid={member.amountPaid} feeAmount={feeAmount} />
+      {rows.length > 0 ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+          {rows.map((row) => (
+            <div key={row.label} className="contents">
+              <dt className="text-muted">{row.label}</dt>
+              <dd className="whitespace-pre-line break-words">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-sm text-muted">No tiene datos de contacto anotados.</p>
+      )}
+    </div>
   );
 }
 
@@ -725,7 +875,7 @@ function AddMemberButton({
   return (
     <>
       <button type="button" className="btn-primary" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" aria-hidden="true" />
+        <UserPlus className="h-4 w-4" aria-hidden="true" />
         Agregar integrante
       </button>
 

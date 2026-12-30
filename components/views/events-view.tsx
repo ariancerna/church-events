@@ -1,14 +1,19 @@
 import Link from "next/link";
+import { ArrowRight, ChevronRight } from "lucide-react";
 
+import { DateTile } from "@/components/date-tile";
 import { EventDialog } from "@/components/event-dialog";
 import { EventFilters } from "@/components/event-filters";
-import { EmptyState, PageHeader, PaymentBar } from "@/components/ui";
+import { Figures, Page, SectionHeader } from "@/components/page";
+import { StatsRing } from "@/components/stats-ring";
+import { EmptyState, PaymentBar } from "@/components/ui";
 import { getEventSummaries, getEventTypes } from "@/lib/data";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { countdown, formatEventDate, splitEvents } from "@/lib/event-date";
+import { formatCurrency } from "@/lib/format";
 import { sumStats } from "@/lib/stats";
 import type { EventSummary } from "@/lib/types";
 
-/** Listado de eventos. La comparten el admin y el pastor. */
+/** Listado de eventos. Lo comparten el admin y el pastor. */
 export async function EventsView({
   basePath,
   canManage,
@@ -27,31 +32,48 @@ export async function EventsView({
   ]);
   const total = sumStats(events.map((e) => e.stats));
   const filtering = Boolean(eventType) || includeArchived;
+  const { next, upcoming, past } = splitEvents(events);
+  const hrefOf = (event: EventSummary) => `${basePath}/eventos/${event.id}`;
 
   return (
-    <>
-      <PageHeader
-        title="Eventos"
-        subtitle={
-          canManage
-            ? "Campamentos, retiros, grupos pequeños, colectas… crea el evento, sus grupos y asigna un líder a cada uno."
-            : "Resumen de todos los eventos de la iglesia."
-        }
-        action={canManage ? <EventDialog label="Nuevo evento" /> : undefined}
-      />
-
-      {(types.length > 0 || events.length > 0) && (
-        <div className="mb-6">
-          <EventFilters types={types} />
-        </div>
-      )}
+    <Page
+      title="Eventos"
+      meta={
+        events.length === 0 && canManage
+          ? "Campamentos, retiros, grupos pequeños, colectas: aquí se organiza todo."
+          : undefined
+      }
+      figures={
+        events.length > 0 ? (
+          <Figures
+            items={[
+              { label: events.length === 1 ? "evento" : "eventos", value: events.length },
+              { label: "inscritos", value: total.totalMembers },
+              { label: "recaudado", value: formatCurrency(total.collected) },
+            ]}
+          />
+        ) : null
+      }
+      actions={
+        canManage && events.length > 0 ? (
+          <EventDialog label="Nuevo evento" className="btn-hero" />
+        ) : null
+      }
+    >
+      {types.length > 0 || events.length > 0 ? (
+        <EventFilters
+          basePath={basePath}
+          types={types}
+          current={{ tipo: eventType, archivados: includeArchived }}
+        />
+      ) : null}
 
       {events.length === 0 ? (
         <EmptyState
           title={filtering ? "Ningún evento coincide" : "Todavía no hay eventos"}
           description={
             filtering
-              ? "Prueba quitando el filtro de tipo o marcando la casilla de archivados."
+              ? "Prueba con otro tipo de evento o incluye los archivados."
               : canManage
                 ? "Empieza creando el primero, por ejemplo “Campamento Boy Scout”."
                 : "Cuando el administrador cree un evento, aparecerá aquí."
@@ -63,93 +85,134 @@ export async function EventsView({
           }
         />
       ) : (
-        <>
-          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <SmallStat label="Eventos" value={events.length} />
-            <SmallStat label="Inscritos en total" value={total.totalMembers} />
-            <SmallStat
-              label="Recaudado en total"
-              value={formatCurrency(total.collected)}
-            />
-          </div>
-
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {events.map((event) => (
-              <li key={event.id}>
-                <EventCard event={event} href={`${basePath}/eventos/${event.id}`} />
-              </li>
-            ))}
-          </ul>
-        </>
+        <div className="space-y-10">
+          {next ? <NextEvent event={next} href={hrefOf(next)} /> : null}
+          {upcoming.length > 0 ? (
+            <section>
+              <SectionHeader title={next ? "Después" : "En curso"} />
+              <EventList events={upcoming} hrefOf={hrefOf} />
+            </section>
+          ) : null}
+          {past.length > 0 ? (
+            <section>
+              <SectionHeader title={includeArchived ? "Pasados y archivados" : "Pasados"} />
+              <EventList events={past} hrefOf={hrefOf} />
+            </section>
+          ) : null}
+        </div>
       )}
-    </>
+    </Page>
   );
 }
 
-function SmallStat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-bold tabular-nums">{value}</p>
-    </div>
-  );
-}
-
-function EventCard({ event, href }: { event: EventSummary; href: string }) {
+/** El evento que viene, en grande: es a lo que se entra casi siempre. */
+function NextEvent({ event, href }: { event: EventSummary; href: string }) {
+  const { stats } = event;
   return (
     <Link
       href={href}
-      className="card block h-full p-5 transition hover:border-accent/50 hover:shadow-sm"
+      className="card group block p-5 transition hover:border-accent sm:p-7"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{event.name}</h2>
-          <p className="text-sm text-muted">{formatDate(event.date)}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {event.feeAmount != null ? (
-            <span className="chip bg-accent/12 text-brand ring-accent/30">
-              {formatCurrency(event.feeAmount)} c/u
-            </span>
-          ) : null}
-          {event.isArchived ? (
-            <span className="chip bg-surface-2 text-muted ring-line">archivado</span>
-          ) : null}
+      <div className="flex items-start gap-4 sm:gap-6">
+        <DateTile date={event.date} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-brand">{countdown(event.date)}</p>
+          <h2 className="mt-0.5 text-balance break-words text-2xl font-extrabold leading-[1.1] sm:text-4xl">
+            {event.name}
+          </h2>
+          <p className="mt-1.5 text-sm text-muted">{describe(event)}</p>
         </div>
       </div>
 
-      {event.eventType ? (
-        <span className="mt-2 inline-block rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted">
-          {event.eventType}
-        </span>
-      ) : null}
-
       {event.description ? (
-        <p className="mt-2 line-clamp-2 text-sm text-muted">{event.description}</p>
+        <p className="mt-4 line-clamp-2 max-w-2xl text-sm text-muted">
+          {event.description}
+        </p>
       ) : null}
 
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <dt className="text-xs text-muted">Grupos</dt>
-          <dd className="text-lg font-bold tabular-nums">{event.groupCount}</dd>
+      <div className="mt-6 flex items-center gap-5 border-t border-line pt-6 sm:gap-8">
+        <StatsRing
+          stats={stats}
+          showCaption
+          className="h-24 w-24 text-[17px] sm:h-32 sm:w-32 sm:text-xl"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-3xl font-extrabold leading-none tracking-tight sm:text-4xl">
+            {formatCurrency(stats.collected)}
+          </p>
+          <p className="mt-1.5 text-sm text-muted">
+            {stats.expected != null
+              ? `de ${formatCurrency(stats.expected)}`
+              : "recaudado hasta ahora"}
+          </p>
+          <PaymentBar stats={stats} className="mt-4 h-2.5" />
+          <p className="mt-2 text-sm text-muted">
+            <strong className="text-fg">{stats.paid}</strong> de{" "}
+            <strong className="text-fg">{stats.totalMembers}</strong> ya pagaron
+          </p>
         </div>
-        <div>
-          <dt className="text-xs text-muted">Inscritos</dt>
-          <dd className="text-lg font-bold tabular-nums">{event.stats.totalMembers}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Recaudado</dt>
-          <dd className="text-lg font-bold tabular-nums">
-            {formatCurrency(event.stats.collected)}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="mt-3">
-        <PaymentBar stats={event.stats} />
+        <span
+          aria-hidden="true"
+          className="hidden h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-white transition group-hover:translate-x-1 sm:grid"
+        >
+          <ArrowRight className="h-5 w-5" />
+        </span>
       </div>
     </Link>
   );
+}
+
+function EventList({
+  events,
+  hrefOf,
+}: {
+  events: EventSummary[];
+  hrefOf: (event: EventSummary) => string;
+}) {
+  return (
+    <ul className="list">
+      {events.map((event) => (
+        <li key={event.id}>
+          <Link
+            href={hrefOf(event)}
+            className="flex items-center gap-4 p-4 transition hover:bg-surface-2 sm:px-5"
+          >
+            <DateTile date={event.date} />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="line-clamp-2 break-words font-display text-lg font-bold leading-tight">
+                  {event.name}
+                </span>
+                {event.isArchived ? (
+                  <span className="chip bg-surface-2 text-muted ring-line">archivado</span>
+                ) : null}
+              </span>
+              <span className="mt-0.5 block text-sm text-muted">{describe(event)}</span>
+              <span className="mt-1 block text-sm font-semibold sm:hidden">
+                {formatCurrency(event.stats.collected)}
+              </span>
+            </span>
+            <span className="hidden w-40 shrink-0 sm:block">
+              <span className="mb-2 block text-right font-display text-lg font-bold">
+                {formatCurrency(event.stats.collected)}
+              </span>
+              <PaymentBar stats={event.stats} />
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function describe({ eventType, date, groupCount, stats }: EventSummary): string {
+  return [
+    eventType,
+    date ? formatEventDate(date) : null,
+    `${groupCount} ${groupCount === 1 ? "grupo" : "grupos"}`,
+    `${stats.totalMembers} ${stats.totalMembers === 1 ? "inscrito" : "inscritos"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

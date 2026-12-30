@@ -99,7 +99,7 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
 
       <button
         type="button"
-        className="btn-primary w-full"
+        className="btn-primary min-h-14 w-full text-lg"
         onClick={() => inputRef.current?.click()}
         disabled={uploading}
       >
@@ -116,10 +116,10 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
       {status.message ? (
         <p
           role="status"
-          className={`mt-3 flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ring-1 ring-inset ${
+          className={`mt-3 flex items-start gap-2 rounded-xl px-3.5 py-3 text-sm font-medium ${
             status.type === "ok"
-              ? "bg-emerald-500/10 text-ok ring-emerald-500/30"
-              : "bg-red-500/10 text-bad ring-red-500/30"
+              ? "bg-emerald-500/12 text-ok"
+              : "bg-red-500/10 text-bad"
           }`}
         >
           {status.type === "ok" ? (

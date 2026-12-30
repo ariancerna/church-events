@@ -40,7 +40,8 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-export function InstallButton() {
+/** Va siempre sobre el marco azul. `compact` deja solo el icono, sin texto. */
+export function InstallButton({ compact = false }: { compact?: boolean }) {
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const [showIosHelp, setShowIosHelp] = useState(false);
   const [isIos, setIsIos] = useState(false);
@@ -102,11 +103,15 @@ export function InstallButton() {
       <button
         type="button"
         onClick={onClick}
-        className="btn-secondary btn-sm"
+        className={
+          compact
+            ? "grid h-10 w-10 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20"
+            : "btn-glass btn-sm w-full"
+        }
         title="Instalar la app en este dispositivo"
       >
         <Download className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Instalar app</span>
+        <span className={compact ? "sr-only" : undefined}>Instalar app</span>
       </button>
 
       {showIosHelp ? (

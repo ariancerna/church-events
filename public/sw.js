@@ -18,7 +18,7 @@
  */
 
 // Al cambiar este número se descartan todas las cachés anteriores.
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `estaticos-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 

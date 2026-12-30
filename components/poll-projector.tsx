@@ -50,14 +50,13 @@ export function PollProjector({
   const leader = ordered[0];
 
   return (
-    <div ref={rootRef} className="min-h-dvh bg-bg px-6 py-6 lg:px-10">
-      {/* Encabezado: la pregunta, lo más grande posible */}
-      <div className="mb-6 flex items-start justify-between gap-6">
+    // Siempre en azul oscuro, esté el tema que esté: en una sala a oscuras una
+    // pantalla blanca deslumbra y el QR se distingue peor.
+    <div ref={rootRef} className="frame flex min-h-dvh flex-col px-6 py-6 lg:px-12 lg:py-10">
+      <div className="mb-8 flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <p className="text-sm font-semibold uppercase tracking-widest text-muted">
-            {results.eventName}
-          </p>
-          <h1 className="mt-1 text-balance text-3xl font-black leading-tight sm:text-4xl lg:text-5xl xl:text-6xl">
+          <p className="on-frame text-base font-semibold sm:text-xl">{results.eventName}</p>
+          <h1 className="mt-2 text-balance break-words text-4xl font-extrabold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl xl:text-7xl">
             {results.question}
           </h1>
         </div>
@@ -65,8 +64,8 @@ export function PollProjector({
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="btn-secondary btn-sm shrink-0"
-          title={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+          className="btn-glass btn-sm shrink-0"
+          aria-label={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
         >
           <Expand className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">
@@ -76,83 +75,77 @@ export function PollProjector({
       </div>
 
       {!results.isActive ? (
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-lg font-bold text-warn">
+        <p className="mb-8 flex w-fit items-center gap-3 rounded-full bg-white px-6 py-3 text-lg font-bold text-[#141a29] sm:text-xl">
           <Lock className="h-6 w-6 shrink-0" aria-hidden="true" />
           {results.totalVotes > 0
-            ? "Votación cerrada — resultados finales"
+            ? "Votación cerrada: resultados finales"
             : "La votación todavía no está abierta"}
-        </div>
+        </p>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)] lg:gap-12">
+      <div className="grid flex-1 items-center gap-10 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-16">
         {/* --- QR para escanear --- */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center text-center">
           {/* Fondo blanco fijo: un QR sobre fondo oscuro no se escanea. */}
-          <div className="rounded-3xl bg-white p-4 shadow-xl sm:p-6">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={qrDataUrl}
-              alt="Código QR para votar"
-              className="h-auto w-full max-w-[min(60vw,26rem)]"
-            />
+          <div className="relative">
+            <span className="ripples" aria-hidden="true" />
+            <div className="rounded-3xl bg-white p-4 sm:p-6">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrDataUrl}
+                alt="Código QR para votar"
+                className="h-auto w-full max-w-[min(60vw,24rem)]"
+              />
+            </div>
           </div>
-
-          <p className="mt-5 text-center text-xl font-black tracking-tight sm:text-2xl">
+          <p className="mt-6 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             Escanea para votar
           </p>
-          <p className="mt-1 break-all text-center font-mono text-sm text-muted sm:text-base">
-            {voteUrl}
-          </p>
-
-          <p className="mt-4 rounded-full bg-accent/12 px-5 py-2 text-lg font-bold tabular-nums text-brand sm:text-xl">
-            {results.totalVotes} {results.totalVotes === 1 ? "voto" : "votos"}
-          </p>
+          <p className="on-frame mt-2 break-all text-sm sm:text-base">{voteUrl}</p>
         </div>
 
         {/* --- Marcador en vivo --- */}
         <div>
+          <p className="mb-5 font-display text-2xl font-bold sm:text-3xl">
+            {results.totalVotes} {results.totalVotes === 1 ? "voto" : "votos"}
+          </p>
           {results.options.length === 0 ? (
-            <p className="text-2xl text-muted">
+            <p className="on-frame text-2xl">
               Este evento todavía no tiene grupos para votar.
             </p>
           ) : (
-            <ul className="space-y-5">
-              {ordered.map((option, index) => {
-                const isLeader =
-                  leader && option.votes > 0 && option.votes === leader.votes;
+            <ul className="space-y-3 sm:space-y-4">
+              {ordered.map((option) => {
+                const isLeader = option.votes > 0 && option.votes === leader.votes;
                 return (
-                  <li key={option.groupId}>
-                    <div className="mb-2 flex items-end justify-between gap-4">
-                      <span className="flex min-w-0 items-center gap-3 text-2xl font-bold sm:text-3xl lg:text-4xl">
-                        {option.votes > 0 && index < 3 ? (
-                          <Trophy
-                            className={`h-7 w-7 shrink-0 sm:h-9 sm:w-9 ${index === 0 ? "text-brand" : "text-muted"}`}
-                            aria-label={`Puesto ${index + 1}`}
-                          />
-                        ) : null}
-                        <span className="truncate leading-snug">{option.name}</span>
+                  <li
+                    key={option.groupId}
+                    className="relative isolate overflow-hidden rounded-3xl bg-white/10"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className={`absolute inset-y-0 left-0 -z-10 transition-[width] duration-700 ease-out ${
+                        isLeader ? "bg-[#357abd]" : "bg-white/15"
+                      }`}
+                      style={{ width: `${option.percent}%` }}
+                    />
+                    <div className="flex items-center gap-4 px-5 py-4 sm:px-7 sm:py-5">
+                      {isLeader ? (
+                        <Trophy
+                          className="h-7 w-7 shrink-0 sm:h-9 sm:w-9"
+                          aria-label="En cabeza"
+                        />
+                      ) : null}
+                      <span className="min-w-0 flex-1 truncate font-display text-2xl font-bold leading-snug sm:text-3xl lg:text-4xl">
+                        {option.name}
                       </span>
-                      <span
-                        className={`shrink-0 text-2xl font-black tabular-nums sm:text-3xl lg:text-4xl ${
-                          isLeader ? "text-brand" : "text-muted"
-                        }`}
-                      >
+                      <span className="hidden shrink-0 text-xl sm:block">
+                        {option.votes} {option.votes === 1 ? "voto" : "votos"}
+                      </span>
+                      <span className="shrink-0 font-display text-3xl font-extrabold sm:text-4xl lg:text-5xl">
                         {option.percent}%
                       </span>
                     </div>
-
-                    <div className="h-8 w-full overflow-hidden rounded-full bg-line sm:h-10">
-                      <div
-                        className={`h-full rounded-full transition-[width] duration-700 ease-out ${
-                          isLeader ? "bg-accent" : "bg-accent/50"
-                        }`}
-                        style={{ width: `${option.percent}%` }}
-                      />
-                    </div>
-
-                    <p className="mt-1 text-base text-muted sm:text-lg">
-                      {option.votes} {option.votes === 1 ? "voto" : "votos"}
-                    </p>
                   </li>
                 );
               })}

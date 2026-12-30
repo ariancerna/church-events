@@ -35,6 +35,12 @@
   --warn: #a84a08;
   --bad: #b91c1c;
   --shadow-card: 0 1px 2px #0a0e1a0d, 0 10px 30px -14px #0a0e1a24;
+  /* El marco azul que rodea toda la app: portadas, menú y barra del celular.
+     El primer tono es el mismo que `themeColor`, para que la barra del
+     navegador y la portada se vean de una pieza. */
+  --frame-1: #2a6199;
+  --frame-2: #254f7c;
+  --frame-3: #172b44;
 }
 
 .dark {
@@ -54,6 +60,9 @@
   --warn: #fcd34d;
   --bad: #fca5a5;
   --shadow-card: none;
+  --frame-1: #1c3a5c;
+  --frame-2: #172b44;
+  --frame-3: #0e1626;
 }
 
 @theme inline {
@@ -73,6 +82,7 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-frame: var(--frame-1);
   --radius-2xl: 1.25rem;
   --radius-3xl: 1.75rem;
   /* Las dos fuentes las carga app/layout.tsx con next/font. */
@@ -88,22 +98,17 @@
   }
 
   body {
-    /* El halo azul de arriba también es el de la web. */
-    background:
-      radial-gradient(42rem 22rem at 12% 0, #4a90e217, transparent 68%) no-repeat,
-      var(--bg);
+    background-color: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    /* Respeta la barra de gestos / notch en celulares */
-    padding-bottom: env(safe-area-inset-bottom);
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   ::selection {
@@ -155,7 +160,10 @@
   .btn,
   .btn-primary,
   .btn-secondary,
-  .btn-danger {
+  .btn-danger,
+  .btn-danger-solid,
+  .btn-hero,
+  .btn-glass {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5
            text-sm font-semibold transition active:scale-[0.98]
            disabled:pointer-events-none disabled:opacity-55;
@@ -175,8 +183,23 @@
     @apply border border-line-strong bg-surface text-fg hover:bg-surface-2;
   }
 
+  /* Para llegar a borrar algo basta un botón discreto; el rojo lleno se guarda
+     para el último paso, el que ya no tiene vuelta atrás. */
   .btn-danger {
-    @apply border border-red-500/40 bg-red-500/10 text-bad hover:bg-red-500/20;
+    @apply border border-line-strong bg-surface text-bad hover:border-red-500/50 hover:bg-red-500/10;
+  }
+  .btn-danger-solid {
+    @apply bg-[#b91c1c] text-white hover:bg-[#991b1b];
+  }
+
+  /* Los dos botones que van sobre el marco azul: el blanco es la acción
+     principal de la pantalla y el de vidrio, las demás. */
+  .btn-hero {
+    @apply bg-white text-[#141a29] hover:bg-[#dfeafa];
+  }
+
+  .btn-glass {
+    @apply border border-white/25 bg-white/10 text-white hover:bg-white/20;
   }
 
   /* Va después a propósito: así gana sobre el tamaño base al combinar
@@ -196,18 +219,139 @@
            ring-1 ring-inset;
   }
 
-  .page-title {
-    @apply text-2xl font-bold sm:text-3xl;
-  }
-
-  /* Portadas. Encima va solo texto blanco puro. En oscuro termina en el azul
-     noche del fondo, como las portadas de la web. */
-  .brand-gradient {
-    background-image: linear-gradient(to bottom right, #357abd, #254f7c);
+  /* --- El marco y la hoja ---------------------------------------------------
+     Toda pantalla es lo mismo: una portada sobre el marco azul y, encima, una
+     hoja clara (u oscura) de esquinas redondas con el contenido. */
+  .frame {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    background: linear-gradient(
+        180deg,
+        var(--frame-1) 0,
+        var(--frame-2) 13rem,
+        var(--frame-3) 36rem
+      )
+      var(--frame-3);
     color: #fff;
   }
-  .dark .brand-gradient {
-    background-image: linear-gradient(to bottom right, #2a6199, #254f7c 50%, #0a0e1a);
+
+  /* Ondas en el agua, por "Fuente de Vida". Salen siempre de algo: de la corona
+     al entrar, del anillo de cada evento, del QR en la pantalla grande. Van
+     dentro de un elemento `relative` y se centran en él.
+
+     Son adorno: van muy tenues y no cambian el contraste de lo de encima. Lo que
+     sobra lo recorta el `overflow: clip` de `.frame`, que a diferencia de
+     `hidden` no rompe la barra de pestañas pegada arriba. */
+  .ripples {
+    pointer-events: none;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: -1;
+    width: 84rem;
+    height: 84rem;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(
+      circle,
+      transparent 6.5rem,
+      #ffffff2b calc(6.5rem + 1px) calc(6.5rem + 2px),
+      transparent calc(6.5rem + 3px) 10.5rem,
+      #ffffff22 calc(10.5rem + 1px) calc(10.5rem + 2px),
+      transparent calc(10.5rem + 3px) 15.5rem,
+      #ffffff1a calc(15.5rem + 1px) calc(15.5rem + 2px),
+      transparent calc(15.5rem + 3px) 21.5rem,
+      #ffffff13 calc(21.5rem + 1px) calc(21.5rem + 2px),
+      transparent calc(21.5rem + 3px) 28.5rem,
+      #ffffff0d calc(28.5rem + 1px) calc(28.5rem + 2px),
+      transparent calc(28.5rem + 3px) 36.5rem,
+      #ffffff08 calc(36.5rem + 1px) calc(36.5rem + 2px),
+      transparent calc(36.5rem + 3px)
+    );
+  }
+
+  .sheet {
+    @apply relative flex-1 rounded-t-3xl bg-bg text-fg;
+  }
+
+  .hero-title {
+    @apply text-balance text-[2.125rem] font-extrabold leading-[1.04] sm:text-5xl;
+    letter-spacing: -0.035em;
+  }
+
+  /* Texto secundario sobre el marco. */
+  .on-frame {
+    color: #dfeafa;
+  }
+
+  .section-title {
+    @apply text-xl font-bold;
+  }
+
+  /* Una sola tarjeta con filas dentro, en vez de una tarjeta por fila. */
+  .list {
+    @apply divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Etiqueta que filtra o cambia de vista. */
+  .pill {
+    @apply inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border
+           border-line-strong bg-surface px-3.5 text-sm font-semibold text-muted
+           transition hover:text-fg;
+  }
+  .pill-active {
+    @apply border-primary bg-primary text-white hover:text-white;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* El anillo se dibuja al aparecer, y después sigue al número. */
+  .ring-value {
+    transition: stroke-dasharray 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: ring-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .sheet-in {
+    animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes ring-in {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* La hoja de códigos QR se imprime en blanco, sin marco ni menú. */
+@media print {
+  .frame,
+  .sheet {
+    background: #fff;
+  }
+  .ripples {
+    display: none;
   }
 }
 

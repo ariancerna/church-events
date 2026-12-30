@@ -1,11 +1,12 @@
 import QRCode from "qrcode";
 import { notFound } from "next/navigation";
 
-import { PageHeader } from "@/components/ui";
+import { Page } from "@/components/page";
 import { PrintButton } from "@/components/print-button";
+import { EmptyState } from "@/components/ui";
 import { CHURCH_NAME } from "@/lib/branding";
 import { getGroupQrData } from "@/lib/data";
-import { formatDate } from "@/lib/format";
+import { formatEventDate } from "@/lib/event-date";
 
 /**
  * Hoja imprimible con el QR de cada integrante del grupo.
@@ -37,37 +38,30 @@ export async function QrSheet({
   );
 
   return (
-    <>
-      <div className="print:hidden">
-        <PageHeader
-          title={`Códigos QR · ${group.name}`}
-          subtitle={`${group.event.name} · ${formatDate(group.event.date)} · ${
-            codes.length
-          } integrante(s)`}
-          backHref={backHref}
-          backLabel="Volver al grupo"
-          action={<PrintButton />}
-        />
-
-        {codes.length > 0 ? (
-          <p className="mb-6 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
-            Imprime esta hoja, recorta cada recuadro y entrégale el suyo a cada
-            integrante. El día del evento, escanéalos desde la pantalla del grupo
-            para marcar su llegada.
-          </p>
-        ) : null}
-      </div>
+    <Page
+      back={{ href: backHref, label: "Volver al grupo" }}
+      title="Códigos QR"
+      meta={`${group.name} · ${group.event.name} · ${formatEventDate(group.event.date)}`}
+      actions={codes.length > 0 ? <PrintButton /> : null}
+    >
+      {codes.length > 0 ? (
+        <p className="mb-6 max-w-2xl text-muted print:hidden">
+          Imprime esta hoja, recorta cada recuadro y entrégale el suyo a cada
+          integrante. El día del evento, escanéalos desde la pestaña Llegada del grupo.
+        </p>
+      ) : null}
 
       {codes.length === 0 ? (
-        <p className="text-sm text-muted">
-          Este grupo todavía no tiene integrantes.
-        </p>
+        <EmptyState
+          title="Todavía no hay códigos"
+          description="Aparecerá uno por cada integrante que inscribas en el grupo."
+        />
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3 print:gap-2">
           {codes.map((code) => (
             <div
               key={code.id}
-              className="flex break-inside-avoid flex-col items-center gap-2 rounded-lg border border-line bg-white p-3 text-center print:border-black/30"
+              className="flex break-inside-avoid flex-col items-center gap-2 rounded-2xl border border-line bg-white p-3 text-center print:border-black/30"
             >
               {/* Fondo blanco fijo: un QR sobre fondo oscuro no se escanea. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -86,6 +80,6 @@ export async function QrSheet({
           ))}
         </div>
       )}
-    </>
+    </Page>
   );
 }

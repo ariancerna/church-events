@@ -2,16 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  CircleCheck,
-  Printer,
-  QrCode,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { Check, CircleCheck, Printer, QrCode, TriangleAlert, X } from "lucide-react";
 
+import { Avatar } from "@/components/avatar";
 import type { Confirmed } from "@/components/group-workspace";
+import { Ring } from "@/components/ring";
+import { EmptyState } from "@/components/ui";
 import { api } from "@/lib/api-client";
+import { formatTime, percent } from "@/lib/format";
 import type { MemberDTO } from "@/lib/types";
 
 type ScanFeedback = {
@@ -33,12 +31,15 @@ export function CheckInPanel({
   members,
   canCheckIn,
   qrSheetHref,
+  visible,
   onConfirmed,
 }: {
   groupId: string;
   members: MemberDTO[];
   canCheckIn: boolean;
   qrSheetHref: string;
+  /** false = se pasó a otra pestaña: hay que apagar la cámara. */
+  visible: boolean;
   onConfirmed: (confirmed: Confirmed) => void;
 }) {
   const [scanning, setScanning] = useState(false);
@@ -47,7 +48,10 @@ export function CheckInPanel({
 
   const arrived = members.filter((m) => m.checkedIn).length;
   const total = members.length;
-  const percent = total ? Math.round((arrived / total) * 100) : 0;
+
+  useEffect(() => {
+    if (!visible) setScanning(false);
+  }, [visible]);
 
   const applyResult = useCallback(
     (data: CheckInResponse) => {
@@ -103,46 +107,54 @@ export function CheckInPanel({
     [applyResult],
   );
 
+  if (total === 0) {
+    return (
+      <EmptyState
+        title="Todavía no hay a quién esperar"
+        description="Cuando el grupo tenga integrantes, aquí se marca quién va llegando."
+      />
+    );
+  }
+
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Llegada al evento</h2>
-          <p className="text-sm text-muted">
-            Escanea el QR de cada persona o toca su nombre.
-          </p>
-        </div>
-        <Link href={qrSheetHref} className="btn-secondary btn-sm">
-          <Printer className="h-4 w-4" aria-hidden="true" />
-          Ver / imprimir QR
-        </Link>
-      </div>
+    <section className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <h2 className="sr-only">Llegada al evento</h2>
 
-      {/* Contador */}
-      <div className="card p-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <span className="text-2xl font-bold tabular-nums">
-            {arrived}
-            <span className="text-muted">/{total}</span>
-          </span>
-          <span className="text-sm font-semibold text-muted">
-            {percent}% ya llegaron
-          </span>
+      <div className="space-y-4 lg:sticky lg:top-20">
+        <div className="card flex items-center gap-5 p-5 lg:flex-col lg:py-8">
+          <Ring
+            arcs={[{ value: percent(arrived, total), className: "stroke-emerald-500" }]}
+            label={`Llegaron ${arrived} de ${total}`}
+            className="h-28 w-28 lg:h-44 lg:w-44"
+          >
+            <span className="font-display text-3xl font-extrabold tracking-tight lg:text-5xl">
+              {arrived}
+              <span className="text-muted">/{total}</span>
+            </span>
+          </Ring>
+          <div className="lg:text-center">
+            <p className="font-display text-xl font-bold leading-tight">
+              {arrived === total
+                ? "¡Ya están todos!"
+                : arrived === 0
+                  ? "Aún no llega nadie"
+                  : `Faltan ${total - arrived}`}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {canCheckIn
+                ? "Escanea el código de cada persona o márcala en la lista."
+                : "Se actualiza cuando el líder marca la llegada."}
+            </p>
+          </div>
         </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-      </div>
 
-      {canCheckIn ? (
-        <>
-          {!scanning ? (
+        {canCheckIn ? (
+          scanning ? (
+            <QrScanner onScan={onScan} onClose={() => setScanning(false)} />
+          ) : (
             <button
               type="button"
-              className="btn-primary w-full"
+              className="btn-primary min-h-14 w-full text-base"
               onClick={() => {
                 setFeedback(null);
                 setScanning(true);
@@ -151,51 +163,50 @@ export function CheckInPanel({
               <QrCode className="h-5 w-5" aria-hidden="true" />
               Escanear códigos QR
             </button>
-          ) : (
-            <QrScanner onScan={onScan} onClose={() => setScanning(false)} />
-          )}
-        </>
-      ) : null}
+          )
+        ) : null}
 
-      {feedback ? (
-        <p
-          role="status"
-          className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold ring-1 ring-inset ${
-            feedback.tone === "ok"
-              ? "bg-emerald-500/10 text-ok ring-emerald-500/30"
-              : feedback.tone === "repeat"
-                ? "bg-amber-500/10 text-warn ring-amber-500/30"
-                : "bg-red-500/10 text-bad ring-red-500/30"
-          }`}
-        >
-          {feedback.tone === "ok" ? (
-            <CircleCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-          )}
-          {feedback.message}
-        </p>
-      ) : null}
+        <Link href={qrSheetHref} className="btn-secondary w-full">
+          <Printer className="h-4 w-4" aria-hidden="true" />
+          Ver e imprimir los QR
+        </Link>
 
-      {/* Lista manual */}
-      {total === 0 ? (
-        <p className="text-sm text-muted">Este grupo todavía no tiene integrantes.</p>
-      ) : (
-        <ul className="space-y-2">
-          {members.map((member) => (
-            <li
-              key={member.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">{member.name}</p>
+        {feedback ? (
+          <p
+            role="status"
+            className={`flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-sm font-semibold ${
+              feedback.tone === "ok"
+                ? "bg-emerald-500/12 text-ok"
+                : feedback.tone === "repeat"
+                  ? "bg-amber-500/12 text-warn"
+                  : "bg-red-500/10 text-bad"
+            }`}
+          >
+            {feedback.tone === "ok" ? (
+              <CircleCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
+            ) : (
+              <TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+            )}
+            {feedback.message}
+          </p>
+        ) : null}
+      </div>
+
+      {/* La lista no se reordena al marcar: la persona de abajo no debe saltar
+          justo cuando se va a tocar su nombre. */}
+      <ul className="list">
+        {members.map((member) => {
+          const busy = busyId === member.id;
+          return (
+            <li key={member.id} className="flex items-center gap-3 p-3 pl-4 sm:gap-4 sm:pl-5">
+              <Avatar name={member.name} tone={member.checkedIn ? "ok" : "neutral"} />
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 break-words font-semibold leading-snug">
+                  {member.name}
+                </p>
                 {member.checkedIn && member.checkedInAt ? (
-                  <p className="text-xs text-muted">
-                    Llegó a las{" "}
-                    {new Intl.DateTimeFormat("es-PE", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    }).format(new Date(member.checkedInAt))}
+                  <p className="text-sm text-muted">
+                    Llegó a las {formatTime(member.checkedInAt)}
                   </p>
                 ) : null}
               </div>
@@ -204,19 +215,17 @@ export function CheckInPanel({
                 <button
                   type="button"
                   onClick={() => toggleManual(member)}
-                  disabled={busyId === member.id}
-                  className={`btn-sm shrink-0 ${
-                    member.checkedIn ? "btn-secondary" : "btn-primary"
+                  disabled={busy}
+                  aria-pressed={member.checkedIn}
+                  aria-label={`${member.name}: ${member.checkedIn ? "llegó" : "marcar llegada"}`}
+                  className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition disabled:opacity-60 ${
+                    member.checkedIn
+                      ? "bg-emerald-500/15 text-ok"
+                      : "border border-line-strong text-fg hover:bg-surface-2"
                   }`}
                 >
-                  {member.checkedIn ? (
-                    <CircleCheck className="h-4 w-4" aria-hidden="true" />
-                  ) : null}
-                  {busyId === member.id
-                    ? "Guardando…"
-                    : member.checkedIn
-                      ? "Llegó"
-                      : "Marcar"}
+                  {member.checkedIn ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+                  {busy ? "Guardando…" : member.checkedIn ? "Llegó" : "Marcar"}
                 </button>
               ) : (
                 <span
@@ -230,9 +239,9 @@ export function CheckInPanel({
                 </span>
               )}
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
     </section>
   );
 }

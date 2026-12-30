@@ -1,15 +1,18 @@
-import Link from "next/link";
-import { ArrowRight, ScrollText } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
-import { EmptyState, PageHeader } from "@/components/ui";
+import { Pill } from "@/components/event-filters";
+import { Page } from "@/components/page";
+import { Pagination } from "@/components/pagination";
+import { EmptyState } from "@/components/ui";
 import {
   PAYMENT_LOG_PAGE_SIZE,
   getPaymentLog,
   getPaymentLogEvents,
 } from "@/lib/data";
-import { PAYMENT_LABEL, formatCurrency } from "@/lib/format";
+import { PAYMENT_LABEL, formatCurrency, formatTime } from "@/lib/format";
 import { requirePagePaymentLogViewer } from "@/lib/page-guards";
 import { ROLE_LABEL } from "@/lib/permissions";
+import { amountChange, groupByDay } from "@/lib/timeline";
 import type { PaymentLogEntry } from "@/lib/types";
 
 type Props = {
@@ -33,29 +36,34 @@ export default async function PaymentLogPage({ searchParams }: Props) {
   ]);
 
   const lastPage = Math.max(1, Math.ceil(total / PAYMENT_LOG_PAGE_SIZE));
-  const linkTo = (p: number) =>
+  const hrefOf = (p: number) =>
     `/admin/pagos?${new URLSearchParams({
       ...(eventId ? { evento: eventId } : {}),
       ...(p > 1 ? { pagina: String(p) } : {}),
     })}`;
 
   return (
-    <>
-      <PageHeader
-        title="Registro de pagos"
-        subtitle="Cada cambio de monto o de estado queda aquí, con quién lo hizo y cuándo. Nadie puede editarlo ni borrarlo."
-      />
-
+    <Page
+      title="Pagos"
+      meta={
+        <p className="max-w-xl">
+          Cada cambio de monto o de estado, con quién lo hizo y cuándo. Nadie puede
+          editarlo ni borrarlo.
+        </p>
+      }
+    >
       {events.length > 0 ? (
-        <nav className="mb-4 flex flex-wrap gap-2" aria-label="Filtrar por evento">
-          <FilterChip href="/admin/pagos" label="Todos" active={!eventId} />
+        <nav
+          aria-label="Filtrar por evento"
+          className="no-scrollbar -mx-4 mb-7 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+        >
+          <Pill href="/admin/pagos" active={!eventId}>
+            Todos
+          </Pill>
           {events.map((e) => (
-            <FilterChip
-              key={e.id}
-              href={`/admin/pagos?evento=${e.id}`}
-              label={e.name}
-              active={eventId === e.id}
-            />
+            <Pill key={e.id} href={`/admin/pagos?evento=${e.id}`} active={eventId === e.id}>
+              {e.name}
+            </Pill>
           ))}
         </nav>
       ) : null}
@@ -67,124 +75,68 @@ export default async function PaymentLogPage({ searchParams }: Props) {
         />
       ) : (
         <>
-          <p className="mb-3 text-sm text-muted">
-            {total} movimiento{total === 1 ? "" : "s"} · página {page} de {lastPage}
-          </p>
-
-          <ul className="space-y-3">
-            {entries.map((entry) => (
-              <li key={entry.id} className="card p-4">
-                <LogEntry entry={entry} />
-              </li>
+          <div className="space-y-8">
+            {groupByDay(entries).map((day) => (
+              <section key={day.label}>
+                <h2 className="section-title mb-3">{day.label}</h2>
+                <ul className="list">
+                  {day.entries.map((entry) => (
+                    <li key={entry.id} className="p-4 sm:px-5">
+                      <LogEntry entry={entry} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
-
-          {lastPage > 1 ? (
-            <nav
-              className="mt-6 flex items-center justify-between gap-3"
-              aria-label="Paginación"
-            >
-              {page > 1 ? (
-                <Link href={linkTo(page - 1)} className="btn-secondary btn-sm">
-                  ← Más recientes
-                </Link>
-              ) : (
-                <span />
-              )}
-              {page < lastPage ? (
-                <Link href={linkTo(page + 1)} className="btn-secondary btn-sm">
-                  Más antiguos →
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          ) : null}
+          </div>
+          <Pagination page={page} lastPage={lastPage} hrefOf={hrefOf} />
         </>
       )}
 
-      <div className="card mt-6 flex gap-3 p-4 text-sm text-muted">
-        <ScrollText className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <div>
-          <p className="mb-1 font-semibold text-fg">Para qué sirve</p>
-          <p>
-            Si algún día no cuadra lo recaudado, aquí se ve exactamente quién
-            cambió el monto de cada persona y en qué momento. Las líneas se
-            conservan aunque después se elimine al integrante, al grupo o al
-            usuario que hizo el cambio.
-          </p>
-        </div>
-      </div>
-    </>
+      <p className="mt-10 max-w-2xl text-sm text-muted">
+        Si algún día no cuadra lo recaudado, aquí se ve quién cambió el monto de cada
+        persona y en qué momento. Las líneas se conservan aunque después se elimine al
+        integrante, al grupo o al usuario que hizo el cambio.
+      </p>
+    </Page>
   );
 }
 
-function FilterChip({
-  href,
-  label,
-  active,
-}: {
-  href: string;
-  label: string;
-  active: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`chip ring-1 transition ${
-        active
-          ? "bg-accent/12 text-brand ring-accent/30"
-          : "bg-surface-2 text-muted ring-line hover:text-fg"
-      }`}
-    >
-      {label}
-    </Link>
-  );
-}
+const CHANGE_TONE = { up: "text-ok", down: "text-bad", same: "text-muted" } as const;
 
 function LogEntry({ entry }: { entry: PaymentLogEntry }) {
-  const when = new Intl.DateTimeFormat("es-PE", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(entry.createdAt));
-
+  const change = amountChange(entry.previousAmount, entry.newAmount);
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-semibold">{entry.memberName}</p>
-          <p className="text-sm text-muted">
-            {entry.groupName} · {entry.eventName}
-          </p>
-        </div>
-        {entry.action === "DELETE" ? (
-          <span className="chip bg-red-500/12 text-bad ring-red-500/30">
-            integrante eliminado
-          </span>
-        ) : (
-          <span className="chip bg-surface-2 text-muted ring-line">
-            cambio de pago
-          </span>
-        )}
+    <div className="flex items-start gap-4">
+      <div className="min-w-0 flex-1">
+        <p className="break-words font-semibold">{entry.memberName}</p>
+        <p className="mt-0.5 break-words text-sm text-muted">
+          {entry.groupName} · {entry.eventName}
+        </p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <Amount value={entry.previousAmount} status={entry.previousStatus} />
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-label="pasó a" />
+          {entry.action === "DELETE" ? (
+            <span className="font-semibold text-bad">integrante eliminado</span>
+          ) : (
+            <span className="font-semibold">
+              <Amount value={entry.newAmount} status={entry.newStatus} />
+            </span>
+          )}
+        </p>
+        <p className="mt-2 break-words text-[13px] text-muted">
+          {entry.actorName} ({entry.actorUsername}) · {ROLE_LABEL[entry.actorRole]} ·{" "}
+          {formatTime(entry.createdAt)}
+        </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Amount value={entry.previousAmount} status={entry.previousStatus} />
-        <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-        {entry.action === "DELETE" ? (
-          <span className="font-medium text-bad">
-            eliminado
-          </span>
-        ) : (
-          <Amount value={entry.newAmount} status={entry.newStatus} emphasis />
-        )}
-      </div>
-
-      <p className="text-sm text-muted">
-        {entry.actorName}{" "}
-        <span className="font-mono text-xs">({entry.actorUsername})</span> ·{" "}
-        {ROLE_LABEL[entry.actorRole]} · {when}
-      </p>
+      {entry.action === "UPDATE" && change.direction !== "same" ? (
+        <p
+          className={`shrink-0 font-display text-lg font-bold sm:text-xl ${CHANGE_TONE[change.direction]}`}
+        >
+          {change.direction === "up" ? "+" : "−"} {formatCurrency(change.amount)}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -192,18 +144,14 @@ function LogEntry({ entry }: { entry: PaymentLogEntry }) {
 function Amount({
   value,
   status,
-  emphasis = false,
 }: {
   value: number | null;
   status: PaymentLogEntry["previousStatus"];
-  emphasis?: boolean;
 }) {
   return (
-    <span className={emphasis ? "font-semibold" : "text-muted"}>
-      <span className="tabular-nums">{formatCurrency(value)}</span>
-      {status ? (
-        <span className="ml-1 text-xs">({PAYMENT_LABEL[status]})</span>
-      ) : null}
+    <span className="tabular-nums">
+      {formatCurrency(value)}
+      {status ? ` (${PAYMENT_LABEL[status]})` : ""}
     </span>
   );
 }

@@ -42,10 +42,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Pinta la barra del navegador del celular acorde al tema activo.
+  // La barra del navegador sigue el azul de la portada (--frame-1), para que
+  // las dos se vean de una pieza.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f8fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0e1a" },
+    { media: "(prefers-color-scheme: light)", color: "#2a6199" },
+    { media: "(prefers-color-scheme: dark)", color: "#1c3a5c" },
   ],
 };
 

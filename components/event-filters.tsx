@@ -1,76 +1,68 @@
-"use client";
+import Link from "next/link";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+type Filters = { tipo: string | null; archivados: boolean };
 
-/** Filtro por tipo de evento y conmutador de eventos archivados. */
-export function EventFilters({ types }: { types: string[] }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-
-  const currentType = params.get("tipo") ?? "";
-  const showArchived = params.get("archivados") === "1";
-
-  function update(next: { tipo?: string; archivados?: boolean }) {
-    const query = new URLSearchParams(params.toString());
-
-    if (next.tipo !== undefined) {
-      if (next.tipo) query.set("tipo", next.tipo);
-      else query.delete("tipo");
-    }
-    if (next.archivados !== undefined) {
-      if (next.archivados) query.set("archivados", "1");
-      else query.delete("archivados");
-    }
-
-    const qs = query.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname);
-  }
-
-  if (types.length === 0 && !showArchived) {
-    return (
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          checked={showArchived}
-          onChange={(e) => update({ archivados: e.target.checked })}
-          className="h-4 w-4 rounded border-line accent-[var(--brand)]"
-        />
-        Ver también los archivados
-      </label>
-    );
-  }
+/** Etiquetas para ver un solo tipo de evento o incluir los archivados. */
+export function EventFilters({
+  basePath,
+  types,
+  current,
+}: {
+  basePath: string;
+  types: string[];
+  current: Filters;
+}) {
+  const href = ({ tipo, archivados }: Filters) => {
+    const query = new URLSearchParams();
+    if (tipo) query.set("tipo", tipo);
+    if (archivados) query.set("archivados", "1");
+    return query.size ? `${basePath}?${query}` : basePath;
+  };
 
   return (
-    <div className="card flex flex-wrap items-end gap-4 p-4">
-      <div className="min-w-48 flex-1">
-        <label className="label text-xs" htmlFor="filtro-tipo">
-          Tipo de evento
-        </label>
-        <select
-          id="filtro-tipo"
-          className="input"
-          value={currentType}
-          onChange={(e) => update({ tipo: e.target.value })}
-        >
-          <option value="">Todos los tipos</option>
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-      </div>
+    <nav
+      aria-label="Filtrar eventos"
+      className="no-scrollbar -mx-4 mb-7 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+    >
+      {types.length > 0
+        ? [null, ...types].map((tipo) => (
+            <Pill
+              key={tipo ?? "todos"}
+              href={href({ ...current, tipo })}
+              active={current.tipo === tipo}
+            >
+              {tipo ?? "Todos"}
+            </Pill>
+          ))
+        : null}
+      <Pill
+        href={href({ ...current, archivados: !current.archivados })}
+        active={current.archivados}
+      >
+        Con archivados
+      </Pill>
+    </nav>
+  );
+}
 
-      <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-        <input
-          type="checkbox"
-          checked={showArchived}
-          onChange={(e) => update({ archivados: e.target.checked })}
-          className="h-4 w-4 rounded border-line accent-[var(--brand)]"
-        />
-        Ver también los archivados
-      </label>
-    </div>
+/** Un filtro que es un enlace: funciona antes de que cargue el JavaScript. */
+export function Pill({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? "true" : undefined}
+      className={`pill ${active ? "pill-active" : ""}`}
+    >
+      {children}
+    </Link>
   );
 }

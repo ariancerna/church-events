@@ -1,44 +1,7 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import type { PaymentStatus } from "@prisma/client";
 
 import { PAYMENT_CHIP, PAYMENT_LABEL, formatCurrency, percent } from "@/lib/format";
 import type { Stats } from "@/lib/types";
-
-export function PageHeader({
-  title,
-  subtitle,
-  backHref,
-  backLabel,
-  action,
-}: {
-  title: string;
-  subtitle?: string | null;
-  backHref?: string;
-  backLabel?: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="mb-6">
-      {backHref ? (
-        <Link
-          href={backHref}
-          className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-fg"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          {backLabel ?? "Volver"}
-        </Link>
-      ) : null}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="page-title">{title}</h1>
-          {subtitle ? <p className="mt-1 text-sm text-muted">{subtitle}</p> : null}
-        </div>
-        {action}
-      </div>
-    </div>
-  );
-}
 
 export function PaymentChip({ status }: { status: PaymentStatus }) {
   return (
@@ -49,26 +12,22 @@ export function PaymentChip({ status }: { status: PaymentStatus }) {
 /**
  * Barra de progreso del pago de UN integrante contra el costo del evento.
  * Con costo de S/ 80 y S/ 40 pagados, se ve la barra a la mitad; al llegar a
- * S/ 80 se pone verde y dice "COMPLETO".
+ * S/ 80 se pone verde y dice "Completo".
  */
 export function MemberPaymentProgress({
   amountPaid,
   feeAmount,
-  className,
 }: {
   amountPaid: number;
   feeAmount: number | null;
-  className?: string;
 }) {
   // Sin costo por persona no hay meta contra la cual medir.
   if (feeAmount == null || feeAmount <= 0) {
     return (
-      <p className={`text-sm ${className ?? ""}`}>
-        <span className="text-muted">Pagado: </span>
-        <strong className="tabular-nums">{formatCurrency(amountPaid)}</strong>
-        <span className="block text-xs text-muted">
-          El evento no tiene costo por persona definido.
-        </span>
+      <p className="text-sm text-muted">
+        Pagado:{" "}
+        <strong className="tabular-nums text-fg">{formatCurrency(amountPaid)}</strong>.
+        El evento no tiene costo por persona definido.
       </p>
     );
   }
@@ -78,32 +37,10 @@ export function MemberPaymentProgress({
   const missing = Math.max(feeAmount - amountPaid, 0);
   const excess = Math.max(amountPaid - feeAmount, 0);
 
-  const barColor = complete
-    ? "bg-emerald-500"
-    : amountPaid > 0
-      ? "bg-amber-500"
-      : "bg-transparent";
-
-  const labelColor = complete
-    ? "text-ok"
-    : amountPaid > 0
-      ? "text-warn"
-      : "text-muted";
-
   return (
-    <div className={className}>
-      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
-        <span className="text-sm tabular-nums">
-          <strong>{formatCurrency(amountPaid)}</strong>
-          <span className="text-muted"> de {formatCurrency(feeAmount)}</span>
-        </span>
-        <span className={`text-xs font-bold uppercase tracking-wide ${labelColor}`}>
-          {complete ? "Completo" : `${pct}%`}
-        </span>
-      </div>
-
+    <div>
       <div
-        className="h-2.5 w-full overflow-hidden rounded-full bg-line"
+        className="h-3 w-full overflow-hidden rounded-full bg-line"
         role="img"
         aria-label={
           complete
@@ -112,18 +49,30 @@ export function MemberPaymentProgress({
         }
       >
         <div
-          className={`h-full rounded-full transition-[width] duration-300 ${barColor}`}
+          className={`h-full rounded-full transition-[width] duration-300 ${
+            complete ? "bg-emerald-500" : "bg-amber-500"
+          }`}
           style={{ width: `${pct}%` }}
         />
       </div>
 
-      <p className="mt-1 text-xs text-muted">
-        {complete
-          ? excess > 0
-            ? `Pagó ${formatCurrency(excess)} de más`
-            : "Ya no debe nada"
-          : `Faltan ${formatCurrency(missing)}`}
-      </p>
+      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+        <span className="tabular-nums text-muted">
+          <strong className="text-fg">{formatCurrency(amountPaid)}</strong> de{" "}
+          {formatCurrency(feeAmount)}
+        </span>
+        <span
+          className={`font-semibold ${
+            complete ? "text-ok" : amountPaid > 0 ? "text-warn" : "text-muted"
+          }`}
+        >
+          {complete
+            ? excess > 0
+              ? `Pagó ${formatCurrency(excess)} de más`
+              : "Completo"
+            : `Faltan ${formatCurrency(missing)}`}
+        </span>
+      </div>
     </div>
   );
 }
@@ -138,70 +87,50 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="card flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <p className="font-semibold">{title}</p>
+    <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-line-strong px-6 py-14 text-center">
+      <p className="font-display text-lg font-bold">{title}</p>
       {description ? (
         <p className="max-w-sm text-sm text-muted">{description}</p>
       ) : null}
-      {action ? <div className="mt-3">{action}</div> : null}
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
 
-export function StatCard({
-  label,
-  value,
-  hint,
-  tone = "default",
-}: {
-  label: string;
-  value: string | number;
-  hint?: string;
-  tone?: "default" | "good" | "warn" | "bad";
-}) {
-  const toneClass = {
-    default: "text-fg",
-    good: "text-ok",
-    warn: "text-warn",
-    bad: "text-bad",
-  }[tone];
-
-  return (
-    <div className="card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">
-        {label}
-      </p>
-      <p className={`mt-1 text-2xl font-bold tabular-nums ${toneClass}`}>{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-muted">{hint}</p> : null}
-    </div>
-  );
-}
+const SEGMENTS = [
+  { key: "paid", label: "Pagado", bar: "bg-emerald-500", text: "text-ok" },
+  { key: "partial", label: "Parcial", bar: "bg-amber-500", text: "text-warn" },
+  { key: "unpaid", label: "Sin pagar", bar: "bg-red-500/70", text: "text-bad" },
+] as const;
 
 /** Barra de 3 tramos: pagado / parcial / sin pagar. */
-export function PaymentBar({ stats }: { stats: Stats }) {
+export function PaymentBar({
+  stats,
+  className = "h-2",
+}: {
+  stats: Pick<Stats, "totalMembers" | "paid" | "partial" | "unpaid">;
+  className?: string;
+}) {
   const total = stats.totalMembers;
   if (!total) {
-    return <div className="h-2 w-full rounded-full bg-line" aria-hidden="true" />;
+    return (
+      <div className={`w-full rounded-full bg-line ${className}`} aria-hidden="true" />
+    );
   }
-  const segments = [
-    { value: stats.paid, className: "bg-emerald-500", label: "pagado" },
-    { value: stats.partial, className: "bg-amber-500", label: "parcial" },
-    { value: stats.unpaid, className: "bg-red-500/70", label: "sin pagar" },
-  ];
   return (
     <div
-      className="flex h-2 w-full overflow-hidden rounded-full bg-line"
+      className={`flex w-full gap-0.5 overflow-hidden rounded-full ${className}`}
       role="img"
-      aria-label={segments
-        .map((s) => `${s.value} ${s.label}`)
-        .join(", ")}
+      aria-label={SEGMENTS.map((s) => `${stats[s.key]} ${s.label.toLowerCase()}`).join(
+        ", ",
+      )}
     >
-      {segments.map((s) =>
-        s.value > 0 ? (
+      {SEGMENTS.map((s) =>
+        stats[s.key] > 0 ? (
           <div
-            key={s.label}
-            className={s.className}
-            style={{ width: `${(s.value / total) * 100}%` }}
+            key={s.key}
+            className={s.bar}
+            style={{ width: `${(stats[s.key] / total) * 100}%` }}
           />
         ) : null,
       )}
@@ -209,116 +138,76 @@ export function PaymentBar({ stats }: { stats: Stats }) {
   );
 }
 
-/** Bloque de estadísticas reutilizado en evento, grupo y vista global. */
+/** Los totales de un evento o de todos: el dinero, quién pagó y quién llegó. */
 export function StatsPanel({ stats }: { stats: Stats }) {
-  const { totalMembers, paid, partial, unpaid, collected, expected, pending } = stats;
+  const { totalMembers, collected, expected, pending, checkedIn } = stats;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Integrantes" value={totalMembers} />
-        <StatCard
-          label="Pagado"
-          value={paid}
-          hint={`${percent(paid, totalMembers)}% del total`}
-          tone="good"
-        />
-        <StatCard
-          label="Parcial"
-          value={partial}
-          hint={`${percent(partial, totalMembers)}% del total`}
-          tone="warn"
-        />
-        <StatCard
-          label="Sin pagar"
-          value={unpaid}
-          hint={`${percent(unpaid, totalMembers)}% del total`}
-          tone="bad"
-        />
-      </div>
-
-      <div className="card p-4">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">
-              Recaudado
-            </p>
-            <p className="text-2xl font-bold tabular-nums">
-              {formatCurrency(collected)}
-            </p>
-          </div>
-          {expected != null ? (
-            <div className="text-right">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">
-                Esperado
-              </p>
-              <p className="text-lg font-semibold tabular-nums text-muted">
-                {formatCurrency(expected)}
-              </p>
-            </div>
-          ) : null}
-        </div>
-
+    <div className="card divide-y divide-line">
+      <section className="p-5 sm:p-7">
+        <h3 className="text-sm font-semibold text-muted">Recaudado</h3>
+        <p className="mt-1 font-display text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">
+          {formatCurrency(collected)}
+        </p>
         {expected != null ? (
           <>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-line">
+            <div className="mt-5 h-3 w-full overflow-hidden rounded-full bg-line">
               <div
                 className="h-full rounded-full bg-accent transition-[width]"
-                style={{
-                  width: `${Math.min(percent(collected, expected), 100)}%`,
-                }}
+                style={{ width: `${Math.min(percent(collected, expected), 100)}%` }}
               />
             </div>
-            <p className="mt-2 text-sm text-muted">
-              {percent(collected, expected)}% recaudado · faltan{" "}
+            <p className="mt-2.5 text-sm text-muted">
+              {percent(collected, expected)}% de {formatCurrency(expected)} · faltan{" "}
               <strong className="text-fg">{formatCurrency(pending ?? 0)}</strong>
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted">
+          <p className="mt-3 text-sm text-muted">
             Define el <strong>costo por persona</strong> en el evento para ver
             cuánto falta por recaudar.
           </p>
         )}
-      </div>
+      </section>
 
-      <div>
-        <PaymentBar stats={stats} />
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          <LegendDot className="bg-emerald-500" label={`Pagado (${paid})`} />
-          <LegendDot className="bg-amber-500" label={`Parcial (${partial})`} />
-          <LegendDot className="bg-red-500/70" label={`Sin pagar (${unpaid})`} />
-        </div>
-      </div>
+      <section className="p-5 sm:p-7">
+        <h3 className="text-sm font-semibold text-muted">
+          {totalMembers} {totalMembers === 1 ? "inscrito" : "inscritos"}
+        </h3>
+        <PaymentBar stats={stats} className="mt-3 h-4" />
+        <dl className="mt-4 grid grid-cols-3 gap-3">
+          {SEGMENTS.map((s) => (
+            <div key={s.key} className="flex flex-col-reverse justify-end">
+              <dt className="flex items-center gap-1.5 text-[13px] text-muted">
+                <span className={`h-2 w-2 rounded-full ${s.bar}`} aria-hidden="true" />
+                {s.label}
+              </dt>
+              <dd className={`font-display text-3xl font-bold ${s.text}`}>
+                {stats[s.key]}
+                <span className="ml-1.5 font-sans text-sm font-semibold text-muted">
+                  {percent(stats[s.key], totalMembers)}%
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {totalMembers > 0 ? (
-        <div className="card p-4">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">
-              Llegada al evento
-            </p>
-            <p className="text-sm font-semibold tabular-nums">
-              {stats.checkedIn}/{totalMembers} ·{" "}
-              {percent(stats.checkedIn, totalMembers)}%
-            </p>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-line">
+        <section className="flex items-center gap-4 p-5 sm:p-7">
+          <h3 className="text-sm font-semibold text-muted">Llegaron</h3>
+          <div className="h-3 flex-1 overflow-hidden rounded-full bg-line">
             <div
               className="h-full rounded-full bg-emerald-500 transition-[width]"
-              style={{ width: `${percent(stats.checkedIn, totalMembers)}%` }}
+              style={{ width: `${percent(checkedIn, totalMembers)}%` }}
             />
           </div>
-        </div>
+          <p className="font-display text-xl font-bold">
+            {checkedIn}
+            <span className="text-muted">/{totalMembers}</span>
+          </p>
+        </section>
       ) : null}
     </div>
-  );
-}
-
-function LegendDot({ className, label }: { className: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={`h-2 w-2 rounded-full ${className}`} aria-hidden="true" />
-      {label}
-    </span>
   );
 }
