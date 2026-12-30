@@ -14,22 +14,37 @@ in a single file so it can be adapted to any church.
 
 | File | Where it's used |
 |---|---|
-| `public/logo-jfv.webp` | Full logo: login screen |
-| `public/corona-jfv.webp` | Crown only: header and public pages |
+| `public/corona-jfv.webp` | The crown: login screen, header and public pages |
 | `app/icon.png` | Browser tab favicon |
 | `app/apple-icon.png` | Icon when saving the site to an iPhone home screen |
+| `public/icons/` | Icons of the installed app |
 
-The logo's text is dark green and would be unreadable on the dark theme, so in
-dark mode a **white plate** is rendered behind it (see
-[`components/logo.tsx`](components/logo.tsx)). The crown is gold and reads well
-in both themes, which is why it's the mark used in the header.
+Only the crown is an image. The church name next to it is real text, taken from
+[`lib/branding.ts`](lib/branding.ts), because the lettering of the full logo is
+dark green and can't be read on the dark theme.
 
-The app's colors (green `#1b6b32` and gold `#b8912c`) are sampled from the logo
-and live in a single block at the top of [`app/globals.css`](app/globals.css).
-Changing those variables restyles the whole app, light and dark.
+The look follows the church website, **jesucristofuentedevida.org**: same blue
+and gray scales, dark theme, pill buttons and fonts (Bricolage Grotesque for
+headings, Manrope for text). The colors live in
+[`app/globals.css`](app/globals.css): variables at the top, button and cover
+gradients further down. Changing them restyles the whole app, light and dark.
+Four files can't read those variables and repeat the color by hand:
+`app/layout.tsx`, `app/manifest.ts`, `public/offline.html` and `lib/export.ts`.
 
-**To replace the logo:** swap the files in the table above keeping the same
-names. Keep a transparent background and ~720px width for the full logo.
+A few rules worth keeping:
+
+- **Gold is only for the crown.** It isn't a color of the interface.
+- Green, amber and red always mean *paid*, *partial* and *unpaid* (or success,
+  warning and error).
+- Every text and background pair meets WCAG AA (4.5:1). That's why buttons start
+  one shade darker than on the website, and why form fields have a darker border.
+
+`next/font` downloads both fonts at build time and serves them from the app
+itself, so visitors never make requests to Google.
+
+**To replace the crown:** swap the files in the table above keeping the same
+names and a transparent background (`app/apple-icon.png` and the maskable icon
+need a solid one).
 
 ---
 
@@ -193,16 +208,15 @@ site works normally but can't be installed.
 | [`app/manifest.ts`](app/manifest.ts) | Name, colors and icons of the installed app. Reads from [`lib/branding.ts`](lib/branding.ts), so renaming the church renames the app |
 | [`public/sw.js`](public/sw.js) | Service worker. Android **requires** one to offer installation |
 | [`public/offline.html`](public/offline.html) | Shown when the phone loses signal — a camp regular |
-| [`public/icons/`](public/icons/) | 192px, 512px and a *maskable* one (the crown on brand green, padded so Android's launcher can't crop it) |
+| [`public/icons/`](public/icons/) | 192px, 512px and a *maskable* one (the crown on the brand blue gradient, padded so Android's launcher can't crop it) |
 
 The service worker deliberately caches **only** hashed static assets. It never
 caches pages or API responses: a worker that stores logged-in pages ends up
 showing stale — or someone else's — data, and it's miserable to debug. Bump
 `VERSION` in `sw.js` to invalidate everything it holds.
 
-> The icons are generated from `app/icon.png` (256×256), so the 512px one is
-> upscaled and slightly soft. If you still have the original artwork in the
-> `Recursos` folder, regenerate them from that for a crisper result.
+> The icons were generated from the original crown artwork (659×397), so none of
+> them is upscaled.
 
 ---
 
