@@ -26,10 +26,15 @@ dark green and can't be read on the dark theme.
 The look follows the church website, **jesucristofuentedevida.org**: same blue
 and gray scales, dark theme, pill buttons and fonts (Bricolage Grotesque for
 headings, Manrope for text). The colors live in
-[`app/globals.css`](app/globals.css): variables at the top, button and cover
-gradients further down. Changing them restyles the whole app, light and dark.
-Four files can't read those variables and repeat the color by hand:
-`app/layout.tsx`, `app/manifest.ts`, `public/offline.html` and `lib/export.ts`.
+[`app/globals.css`](app/globals.css): variables at the top, shared styles
+further down. Changing them restyles the whole app, light and dark. Four files
+can't read those variables and repeat the color by hand: `app/layout.tsx`,
+`app/manifest.ts`, `public/offline.html` and `lib/export.ts`.
+
+Every screen has the same two parts: a **blue cover** (`--frame-*`) with the
+title and the figures that matter there, and a **sheet** on top with the
+content. [`components/page.tsx`](components/page.tsx) builds both, so a new
+screen only has to fill them in.
 
 A few rules worth keeping:
 
@@ -191,8 +196,8 @@ Nothing to publish and no app store involved — it's the same website.
 
 | Device | How |
 |---|---|
-| **Android** (Samsung, Xiaomi…) | An **Install app** button appears in the header. Chrome and Samsung Internet also offer it from their menu |
-| **iPhone / iPad** | Safari has no automatic button, so the same header button opens step-by-step instructions: **Share → Add to Home Screen → Add**. It must be Safari — a link opened inside WhatsApp won't do |
+| **Android** (Samsung, Xiaomi…) | An **Install app** button appears at the top (in the side menu on a computer). Chrome and Samsung Internet also offer it from their menu |
+| **iPhone / iPad** | Safari has no automatic button, so the same button opens step-by-step instructions: **Share → Add to Home Screen → Add**. It must be Safari — a link opened inside WhatsApp won't do |
 
 The button hides itself once the app is installed, and on desktop browsers that
 don't offer installation.
@@ -269,9 +274,18 @@ scoreboard just shows the total.
 | Tests | Vitest (`npm test`) — no database or browser required. `npm run test:db` adds the ones that need PostgreSQL |
 | Deployment | Vercel + Supabase, in progress (see [Deployment](#deployment)) |
 
-**Mobile:** *mobile-first* design — collapsible menu, cards instead of wide
-tables, 44px minimum tap targets, numeric or telephone keyboards per field, and
-no auto-zoom when focusing an input on iOS.
+**Mobile:** *mobile-first* design — a bottom bar within thumb's reach (a side
+menu on a computer), lists that open in place instead of wide tables, 44px
+minimum tap targets, numeric or telephone keyboards per field, and no auto-zoom
+when focusing an input on iOS.
+
+**Tabs:** the event and group screens are split into tabs, and the open one is
+part of the address (`?ver=llegada`), so it survives a reload and can be shared.
+
+**Dates:** an event's date is a calendar day, with no time, and is always read
+as such ([`lib/event-date.ts`](lib/event-date.ts)). Moments — a payment, an
+arrival — are shown in Peru's time zone ([`lib/format.ts`](lib/format.ts)), no
+matter where the server runs.
 
 **Autosave:** on the leader's screen, changes save themselves ~0.7s after you
 stop typing, with a *Saving… / Saved* indicator.
@@ -358,6 +372,8 @@ so there is no excuse not to run it before deploying.
 | [`tests/duplicates.test.ts`](tests/duplicates.test.ts) | That "José Pérez" and "jose perez" are detected as the same person, and that genuinely different names are not |
 | [`tests/stats.test.ts`](tests/stats.test.ts) | The collected/expected/pending figures the admin makes decisions with |
 | [`tests/member-totals.test.ts`](tests/member-totals.test.ts) | That totals counted by the database match counting members one by one |
+| [`tests/event-date.test.ts`](tests/event-date.test.ts) | That an event on the 14th never shows up as the 13th, and that the countdown changes at midnight in Peru |
+| [`tests/people-timeline.test.ts`](tests/people-timeline.test.ts) | Initials, and how the payment log is grouped by day and shows each difference |
 | [`tests/save-queue.test.ts`](tests/save-queue.test.ts) | That autosave never loses an amount, never lets an old one overwrite a newer one, and never fails silently |
 | [`tests/members-state.test.ts`](tests/members-state.test.ts) | That a late response can't undo a newer one, and that an empty amount box is not a zero |
 | [`tests/storage.test.ts`](tests/storage.test.ts) | That an executable renamed to `.jpg` is rejected, that a file path can't escape the uploads folder, and that thumbnails really do shrink |
@@ -453,9 +469,10 @@ git history if they are ever needed.
 
 ### Changing your own details
 
-Everyone — admin, pastor and leader alike — gets a **profile button in the top
-bar** (their name) leading to `/perfil`, where they can change their real name,
-username, email and password without going through the admin. Changing the
+Everyone — admin, pastor and leader alike — has **Perfil** in the menu, leading
+to `/perfil`, where they can change their real name, username, email and
+password without going through the admin. The light/dark setting and signing out
+are there too. Changing the
 password asks for the current one; the role and the active flag are not on that
 form and cannot be set through it.
 
@@ -514,14 +531,20 @@ app/
   api/                      REST endpoints — every one validates permissions server-side
 components/
   views/                    Views shared between admin, pastor and leader
+  page.tsx                  Cover + sheet: the frame of every screen
+  app-shell.tsx             Bottom bar (phone) and side menu (computer)
+  tabs.tsx                  Tabs inside a screen, kept in the address
+  ring.tsx, stats-ring.tsx  Progress rings
+  modal.tsx                 Dialogs and the sheet that rises from below
   group-workspace.tsx       Totals, check-in and members over one confirmed list
-  members-manager.tsx       Members, payments and per-person progress bar
+  members-manager.tsx       Members, payments and per-person progress
+  group-mission.tsx         The group's mission and its editor
   checkin-panel.tsx         QR scanner, manual button and arrival counter
   polls-manager.tsx         Polls: create, open/close, share, results, manual votes
   photo-uploader.tsx        Public photo upload
   packing-list-editor.tsx   Packing list
+  packing-checklist.tsx     The same list for parents, with boxes to tick
   pwa.tsx                   Service worker + "Install app" button
-  app-shell.tsx             Header, navigation and mobile menu
   navigation-skeleton.tsx   Loading skeleton (and why it isn't loading.tsx)
   groups-charts.tsx         Loads the charts on demand
 lib/
@@ -532,6 +555,7 @@ lib/
   payment-log.ts            Writes the audit trail for every money change
   member-totals.ts          Group totals, added up by PostgreSQL
   save-queue.ts             Autosave queue: one request at a time per payment
+  event-date.ts             Event days and countdown, free of time zone slips
   duplicates.ts             Name normalization and repeat-member detection
   tokens.ts                 Random tokens for the public links
   rate-limit.ts             Abuse throttling on public pages
