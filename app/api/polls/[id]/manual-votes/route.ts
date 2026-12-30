@@ -1,3 +1,4 @@
+import { getPoll } from "@/lib/data";
 import { HttpError, handleApi, requirePollManager } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { newToken } from "@/lib/tokens";
@@ -77,6 +78,6 @@ export async function POST(request: Request, { params }: Params) {
       await prisma.vote.deleteMany({ where: { id: { in: toRemove } } });
     }
 
-    return { ok: true };
+    return { poll: await getPoll(poll.eventId, poll.id) };
   });
 }

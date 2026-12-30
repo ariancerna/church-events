@@ -1,3 +1,4 @@
+import { getPoll } from "@/lib/data";
 import { HttpError, handleApi, requirePollManager } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { newToken } from "@/lib/tokens";
@@ -22,9 +23,9 @@ export async function POST(request: Request) {
         isActive: data.isActive ?? false,
         votingCode: newToken(),
       },
-      select: { id: true, votingCode: true },
+      select: { id: true },
     });
 
-    return poll;
+    return { poll: await getPoll(data.eventId, poll.id) };
   });
 }

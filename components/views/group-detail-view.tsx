@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
 import { FileDown, Images } from "lucide-react";
 
-import { CheckInPanel } from "@/components/checkin-panel";
-import { MembersManager } from "@/components/members-manager";
+import { GroupWorkspace } from "@/components/group-workspace";
 import { MissionEditor } from "@/components/mission-editor";
 import { PhotoGrid } from "@/components/photo-grid";
 import { ShareLink } from "@/components/share-link";
-import { PageHeader, StatsPanel } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { getGroupDetail } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
@@ -65,29 +64,15 @@ export async function GroupDetailView({
         ) : null}
       </div>
 
-      <div className="mb-8">
-        <StatsPanel stats={group.stats} />
-      </div>
-
-      {/* --- Check-in --- */}
-      <div className="mb-10">
-        <CheckInPanel
-          groupId={group.id}
-          members={group.members}
-          canCheckIn={canCheckIn}
-          qrSheetHref={qrSheetHref}
-        />
-      </div>
-
-      {/* --- Integrantes y pagos --- */}
-      <div className="mb-10">
-        <MembersManager
-          groupId={group.id}
-          initialMembers={group.members}
-          feeAmount={group.feeAmount}
-          canEdit={canEditMembers}
-        />
-      </div>
+      {/* --- Totales, llegada, integrantes y pagos --- */}
+      <GroupWorkspace
+        groupId={group.id}
+        initialMembers={group.members}
+        feeAmount={group.feeAmount}
+        canEdit={canEditMembers}
+        canCheckIn={canCheckIn}
+        qrSheetHref={qrSheetHref}
+      />
 
       {/* --- Galería --- */}
       <section className="space-y-4">

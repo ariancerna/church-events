@@ -1,4 +1,6 @@
 import { HttpError, handleApi, requireCheckInAccess } from "@/lib/guards";
+import { getGroupStats } from "@/lib/member-totals";
+import { memberSelect, toMemberDTO } from "@/lib/members";
 import { prisma } from "@/lib/prisma";
 import { checkInSchema, parseBody, readJson } from "@/lib/validation";
 
@@ -48,27 +50,17 @@ export async function POST(request: Request) {
         checkedIn: data.checkedIn,
         checkedInAt: data.checkedIn ? new Date() : null,
       },
-      select: { id: true, name: true, checkedIn: true, checkedInAt: true },
+      select: memberSelect,
     });
-
-    const [arrived, total] = await Promise.all([
-      prisma.member.count({ where: { groupId: group.id, checkedIn: true } }),
-      prisma.member.count({ where: { groupId: group.id } }),
-    ]);
+    const stats = await getGroupStats(group.id, group.event.feeAmount);
 
     return {
-      member: {
-        id: updated.id,
-        name: updated.name,
-        checkedIn: updated.checkedIn,
-        checkedInAt: updated.checkedInAt ? updated.checkedInAt.toISOString() : null,
-      },
+      member: toMemberDTO(updated),
       groupId: group.id,
       groupName: group.name,
       // Ya venía marcado: útil para avisar "esta persona ya había llegado".
       wasAlreadyCheckedIn: member.checkedIn && data.checkedIn,
-      arrived,
-      total,
+      stats,
     };
   });
 }

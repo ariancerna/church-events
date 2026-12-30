@@ -1,3 +1,4 @@
+import { getPoll } from "@/lib/data";
 import { HttpError, handleApi, requirePollManager } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { parseBody, pollUpdateSchema, readJson } from "@/lib/validation";
@@ -16,15 +17,16 @@ export async function PATCH(request: Request, { params }: Params) {
     });
     if (!exists) throw new HttpError(404, "La encuesta no existe.");
 
-    await prisma.poll.update({
+    const { eventId } = await prisma.poll.update({
       where: { id },
       data: {
         ...(input.question !== undefined && { question: input.question }),
         ...(input.isActive !== undefined && { isActive: input.isActive }),
       },
+      select: { eventId: true },
     });
 
-    return { ok: true };
+    return { poll: await getPoll(eventId, id) };
   });
 }
 

@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CircleCheck,
   Printer,
@@ -11,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 
+import type { Confirmed } from "@/components/group-workspace";
 import { api } from "@/lib/api-client";
 import type { MemberDTO } from "@/lib/types";
 
@@ -19,11 +19,9 @@ type ScanFeedback = {
   message: string;
 } | null;
 
-type CheckInResponse = {
-  member: { id: string; name: string; checkedIn: boolean; checkedInAt: string | null };
+type CheckInResponse = Confirmed & {
+  groupId: string;
   wasAlreadyCheckedIn: boolean;
-  arrived: number;
-  total: number;
 };
 
 /**
@@ -35,34 +33,30 @@ export function CheckInPanel({
   members,
   canCheckIn,
   qrSheetHref,
+  onConfirmed,
 }: {
   groupId: string;
   members: MemberDTO[];
   canCheckIn: boolean;
   qrSheetHref: string;
+  onConfirmed: (confirmed: Confirmed) => void;
 }) {
-  const router = useRouter();
-  const [rows, setRows] = useState(members);
   const [scanning, setScanning] = useState(false);
   const [feedback, setFeedback] = useState<ScanFeedback>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Mantiene la lista al día cuando el servidor manda datos nuevos.
-  useEffect(() => setRows(members), [members]);
-
-  const arrived = useMemo(() => rows.filter((m) => m.checkedIn).length, [rows]);
-  const total = rows.length;
+  const arrived = members.filter((m) => m.checkedIn).length;
+  const total = members.length;
   const percent = total ? Math.round((arrived / total) * 100) : 0;
 
-  const applyResult = useCallback((data: CheckInResponse) => {
-    setRows((prev) =>
-      prev.map((m) =>
-        m.id === data.member.id
-          ? { ...m, checkedIn: data.member.checkedIn, checkedInAt: data.member.checkedInAt }
-          : m,
-      ),
-    );
-  }, []);
+  const applyResult = useCallback(
+    (data: CheckInResponse) => {
+      // El admin y el pastor pueden escanear a alguien de otro grupo: la llegada
+      // queda marcada, pero esa persona no pinta nada en esta lista.
+      if (data.groupId === groupId) onConfirmed(data);
+    },
+    [groupId, onConfirmed],
+  );
 
   async function toggleManual(member: MemberDTO) {
     setBusyId(member.id);
@@ -73,7 +67,6 @@ export function CheckInPanel({
         body: { memberId: member.id, checkedIn: !member.checkedIn },
       });
       applyResult(data);
-      router.refresh();
     } catch (e) {
       setFeedback({
         tone: "error",
@@ -97,10 +90,9 @@ export function CheckInPanel({
             ? { tone: "repeat", message: `${data.member.name} ya había llegado.` }
             : {
                 tone: "ok",
-                message: `${data.member.name} — ${data.arrived}/${data.total} llegaron`,
+                message: `${data.member.name} — ${data.stats.checkedIn}/${data.stats.totalMembers} llegaron`,
               },
         );
-        router.refresh();
       } catch (e) {
         setFeedback({
           tone: "error",
@@ -108,7 +100,7 @@ export function CheckInPanel({
         });
       }
     },
-    [applyResult, router],
+    [applyResult],
   );
 
   return (
@@ -190,7 +182,7 @@ export function CheckInPanel({
         <p className="text-sm text-muted">Este grupo todavía no tiene integrantes.</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((member) => (
+          {members.map((member) => (
             <li
               key={member.id}
               className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5"

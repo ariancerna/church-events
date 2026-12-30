@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Backpack, Plus, X } from "lucide-react";
 
 import { api } from "@/lib/api-client";
+import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 
 /** Editor de la lista de "qué llevar" del evento (admin, y pastor si gestiona). */
 export function PackingListEditor({
@@ -16,14 +16,15 @@ export function PackingListEditor({
   items: string[];
   canEdit: boolean;
 }) {
-  const router = useRouter();
+  const markChanged = useRefreshOnLeave();
   const [list, setList] = useState<string[]>(items);
+  const [saved, setSaved] = useState<string[]>(items);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
 
-  const dirty = JSON.stringify(list) !== JSON.stringify(items);
+  const dirty = JSON.stringify(list) !== JSON.stringify(saved);
 
   function addItem() {
     const value = draft.trim();
@@ -44,8 +45,9 @@ export function PackingListEditor({
         method: "PUT",
         body: { packingList: next },
       });
+      setSaved(next);
       setSavedAt(Date.now());
-      router.refresh();
+      markChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar la lista.");
     } finally {

@@ -17,8 +17,8 @@ vi.mock("@/auth", () => ({ auth: () => auth() }));
 
 const prisma = {
   user: { findUnique: vi.fn() },
-  poll: { findUnique: vi.fn() },
-  group: { findUnique: vi.fn() },
+  poll: { findUnique: vi.fn(), findMany: vi.fn() },
+  group: { findUnique: vi.fn(), findMany: vi.fn() },
   vote: { findMany: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() },
 };
 vi.mock("@/lib/prisma", () => ({ prisma }));
@@ -65,6 +65,9 @@ beforeEach(() => {
   prisma.poll.findUnique.mockResolvedValue(POLL);
   prisma.group.findUnique.mockResolvedValue(GROUP);
   prisma.vote.findMany.mockResolvedValue([]);
+  // La respuesta lleva la encuesta al día; su contenido se prueba en tests/db.
+  prisma.poll.findMany.mockResolvedValue([]);
+  prisma.group.findMany.mockResolvedValue([]);
 });
 
 describe("quién puede registrar votos a mano", () => {

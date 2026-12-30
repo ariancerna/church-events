@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { api } from "@/lib/api-client";
+import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 
 /**
  * La misión es del grupo completo. El líder puede editarla desde su panel
@@ -16,7 +16,7 @@ export function MissionEditor({
   groupId: string;
   mission: string | null;
 }) {
-  const router = useRouter();
+  const markChanged = useRefreshOnLeave();
   const [value, setValue] = useState(mission ?? "");
   const [saved, setSaved] = useState<string>(mission ?? "");
   const [saving, setSaving] = useState(false);
@@ -33,7 +33,7 @@ export function MissionEditor({
         body: { mission: value },
       });
       setSaved(value);
-      router.refresh();
+      markChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar la misión.");
     } finally {

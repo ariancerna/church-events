@@ -118,7 +118,13 @@ export async function requireCheckInAccess(groupId: string) {
 
   const group = await prisma.group.findUnique({
     where: { id: groupId },
-    select: { id: true, name: true, eventId: true, leaderId: true },
+    select: {
+      id: true,
+      name: true,
+      eventId: true,
+      leaderId: true,
+      event: { select: { feeAmount: true } },
+    },
   });
   if (!group) throw new HttpError(404, "El grupo no existe.");
 

@@ -149,7 +149,16 @@ Two rules make it trustworthy:
 
 Deleting a member is always logged too: removing someone who had already paid
 takes their money out of every total, which is exactly the move an audit would
-want to see.
+want to see. Deleting a whole group or event counts as deleting everyone in it,
+and writes one line per member.
+
+The "previous" amount is read with the row locked, so two people editing the
+same payment at once produce two lines that chain correctly instead of both
+claiming to start from the same amount.
+
+On screen, a payment only counts once the server confirms it: status, progress
+bar and totals stay put while it says "Guardando…". If it fails, the amount goes
+back to what is really saved and a "Reintentar" button appears.
 
 Editing a phone number or fixing a spelling does **not** write a line, and
 neither does resaving the same amount (`80` and `80.00` count as equal), so the
@@ -236,14 +245,14 @@ scoreboard just shows the total.
 | Auth | Auth.js / NextAuth v5, Credentials Provider, bcrypt (12 rounds) |
 | Styling | TailwindCSS 4 |
 | Icons | `lucide-react` (tree-shaken — only imported icons ship) |
-| Charts | Recharts |
+| Charts | Recharts, downloaded only when a chart is about to be seen |
 | QR codes | `qrcode` (generate) + `html5-qrcode` (scan with the camera) |
 | Excel | `exceljs` |
 | Photos | Local disk or any S3-compatible bucket (`@aws-sdk/client-s3`) |
 | Image processing | `sharp` (gallery thumbnails) |
 | Installable | PWA: web manifest + service worker (no libraries) |
 | Theme | next-themes (Light / Dark / System) |
-| Tests | Vitest (`npm test`) — no database or browser required |
+| Tests | Vitest (`npm test`) — no database or browser required. `npm run test:db` adds the ones that need PostgreSQL |
 | Deployment | Vercel + Supabase, in progress (see [Deployment](#deployment)) |
 
 **Mobile:** *mobile-first* design — collapsible menu, cards instead of wide
@@ -312,6 +321,7 @@ camera — use the manual button, or test it once deployed with HTTPS.
 | `npm run typecheck` | Run the TypeScript type checker |
 | `npm test` | Run the test suite |
 | `npm run test:watch` | Re-run tests as you edit |
+| `npm run test:db` | Run the tests that need a real PostgreSQL (see [Tests](#tests)) |
 
 ---
 
@@ -333,11 +343,25 @@ so there is no excuse not to run it before deploying.
 | [`tests/payment-log.test.ts`](tests/payment-log.test.ts) | That every money change is recorded — and that nothing else is |
 | [`tests/duplicates.test.ts`](tests/duplicates.test.ts) | That "José Pérez" and "jose perez" are detected as the same person, and that genuinely different names are not |
 | [`tests/stats.test.ts`](tests/stats.test.ts) | The collected/expected/pending figures the admin makes decisions with |
+| [`tests/member-totals.test.ts`](tests/member-totals.test.ts) | That totals counted by the database match counting members one by one |
+| [`tests/save-queue.test.ts`](tests/save-queue.test.ts) | That autosave never loses an amount, never lets an old one overwrite a newer one, and never fails silently |
+| [`tests/members-state.test.ts`](tests/members-state.test.ts) | That a late response can't undo a newer one, and that an empty amount box is not a zero |
 | [`tests/storage.test.ts`](tests/storage.test.ts) | That an executable renamed to `.jpg` is rejected, that a file path can't escape the uploads folder, and that thumbnails really do shrink |
 
 The session and Prisma are simulated with `vi.mock`, which is why no database is
 needed. If you add a permission rule, add its case to `guards.test.ts`: that file
 is the one standing between a leader and someone else's group.
+
+### Tests against a real database
+
+```bash
+TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:5432/iglesia_test" npm run test:db
+```
+
+These run the real queries and API routes against PostgreSQL: totals, the payment
+log (including simultaneous edits and cascading deletes), check-in and polls.
+**They delete everything in that database**, so they refuse to start unless it is
+local and its name ends in `_test`. `DATABASE_URL` is ignored on purpose.
 
 ---
 
@@ -475,7 +499,8 @@ app/
   votar/[votingCode]/       PUBLIC: poll and live scoreboard
   api/                      REST endpoints — every one validates permissions server-side
 components/
-  views.tsx                 Views shared between admin and pastor
+  views/                    Views shared between admin, pastor and leader
+  group-workspace.tsx       Totals, check-in and members over one confirmed list
   members-manager.tsx       Members, payments and per-person progress bar
   checkin-panel.tsx         QR scanner, manual button and arrival counter
   polls-manager.tsx         Polls: create, open/close, share, results, manual votes
@@ -483,17 +508,22 @@ components/
   packing-list-editor.tsx   Packing list
   pwa.tsx                   Service worker + "Install app" button
   app-shell.tsx             Header, navigation and mobile menu
+  navigation-skeleton.tsx   Loading skeleton (and why it isn't loading.tsx)
+  groups-charts.tsx         Loads the charts on demand
 lib/
   permissions.ts            PASTOR_CAN_MANAGE and role rules
   guards.ts                 Permission checks in the APIs
   page-guards.ts            Permission checks in pages
   storage.ts                Photos: disk or S3, thumbnails, real image validation
   payment-log.ts            Writes the audit trail for every money change
+  member-totals.ts          Group totals, added up by PostgreSQL
+  save-queue.ts             Autosave queue: one request at a time per payment
   duplicates.ts             Name normalization and repeat-member detection
   tokens.ts                 Random tokens for the public links
   rate-limit.ts             Abuse throttling on public pages
   export.ts                 Excel generation
 tests/                      Test suite (npm test) — see above
+  db/                       The ones that need PostgreSQL (npm run test:db)
 public/
   sw.js                     Service worker (static assets only, never data)
   offline.html              Shown when there's no signal

@@ -1,5 +1,7 @@
 import { HttpError, handleApi, requireGroupAccess } from "@/lib/guards";
 import { duplicateMessage, findDuplicate } from "@/lib/duplicates";
+import { getGroupStats } from "@/lib/member-totals";
+import { memberSelect, toMemberDTO } from "@/lib/members";
 import { prisma } from "@/lib/prisma";
 import { newToken } from "@/lib/tokens";
 import { memberCreateSchema, parseBody, readJson } from "@/lib/validation";
@@ -48,26 +50,12 @@ export async function POST(request: Request) {
         // Código que va dentro del QR de check-in de esta persona.
         qrToken: newToken(),
       },
-      select: {
-        id: true,
-        name: true,
-        phone: true,
-        emergencyContactName: true,
-        emergencyContactPhone: true,
-        paymentStatus: true,
-        amountPaid: true,
-        notes: true,
-        checkedIn: true,
-        checkedInAt: true,
-      },
+      select: memberSelect,
     });
 
     return {
-      member: {
-        ...member,
-        amountPaid: Number(member.amountPaid),
-        checkedInAt: member.checkedInAt ? member.checkedInAt.toISOString() : null,
-      },
+      member: toMemberDTO(member),
+      stats: await getGroupStats(group.id, group.event.feeAmount),
     };
   });
 }

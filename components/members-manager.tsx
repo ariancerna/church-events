@@ -1,185 +1,290 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PaymentStatus } from "@prisma/client";
-import { Check, LoaderCircle, Plus, Trash2, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  LoaderCircle,
+  Plus,
+  RotateCw,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 
-import { ApiError, api } from "@/lib/api-client";
-import { PAYMENT_LABEL } from "@/lib/format";
+import type { Confirmed } from "@/components/group-workspace";
 import { FormError, Modal } from "@/components/modal";
 import { EmptyState, MemberPaymentProgress, PaymentChip } from "@/components/ui";
-import type { MemberDTO } from "@/lib/types";
+import { ApiError, api } from "@/lib/api-client";
+import { PAYMENT_LABEL, formatCurrency } from "@/lib/format";
+import { parseAmount, statusForAmount } from "@/lib/payment-rules";
+import { SaveQueue } from "@/lib/save-queue";
+import type { MemberDTO, Stats } from "@/lib/types";
+import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
+type TextField =
+  | "name"
+  | "phone"
+  | "emergencyContactName"
+  | "emergencyContactPhone"
+  | "notes";
+type Field = TextField | "amountPaid";
+type MemberPatch = Partial<Pick<MemberDTO, TextField | "amountPaid" | "paymentStatus">>;
+
+/** Lo escrito en las casillas de una persona que aún no está confirmado. */
+type Draft = Partial<Record<Field, string>>;
+
 type Props = {
   groupId: string;
-  initialMembers: MemberDTO[];
+  /** Solo lo que el servidor ha confirmado (ver `GroupWorkspace`). */
+  members: MemberDTO[];
   feeAmount: number | null;
   /** false = vista de solo lectura (pastor). */
   canEdit: boolean;
+  onConfirmed: (confirmed: Confirmed) => void;
+  onAdded: (confirmed: Confirmed) => void;
+  onRemoved: (id: string, stats: Stats) => void;
 };
 
 const DEBOUNCE_MS = 700;
 
+// El pago y los datos de cada persona se guardan por separado: un nombre vacío
+// que el servidor rechace no puede arrastrar consigo un pago que sí es válido.
+const paymentKey = (id: string) => `${id}:pago`;
+const detailsKey = (id: string) => `${id}:datos`;
+const deleteKey = (id: string) => `${id}:borrar`;
+const keyFor = (id: string, field: Field) =>
+  field === "amountPaid" ? paymentKey(id) : detailsKey(id);
+const memberIdOf = (key: string) => key.split(":")[0];
+
 export function MembersManager({
   groupId,
-  initialMembers,
+  members,
   feeAmount,
   canEdit,
+  onConfirmed,
+  onAdded,
+  onRemoved,
 }: Props) {
-  const router = useRouter();
-  const [rows, setRows] = useState<MemberDTO[]>(initialMembers);
-  const [amountText, setAmountText] = useState<Record<string, string>>(() =>
-    Object.fromEntries(initialMembers.map((m) => [m.id, String(m.amountPaid)])),
-  );
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [state, setState] = useState<Record<string, SaveState>>({});
-  const [rowError, setRowError] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [query, setQuery] = useState("");
 
-  // Cambios escritos pero aún no enviados, agrupados por integrante.
-  const pending = useRef(new Map<string, Partial<MemberDTO>>());
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  /** La casilla donde está el cursor: no se le cambia el texto a nadie en la mano. */
+  const focused = useRef<string | null>(null);
+  const mounted = useRef(true);
 
-  const flush = useCallback(
-    async (id: string) => {
-      const body = pending.current.get(id);
-      timers.current.delete(id);
-      if (!body) return;
-      pending.current.delete(id);
+  const setKeyState = (key: string, value: SaveState) =>
+    setState((s) => ({ ...s, [key]: value }));
+  const setError = (key: string, message: string | null) =>
+    setErrors((e) => {
+      const next = { ...e };
+      if (message) next[key] = message;
+      else delete next[key];
+      return next;
+    });
 
-      setState((s) => ({ ...s, [id]: "saving" }));
-      try {
-        await api(`/api/members/${id}`, { method: "PATCH", body });
-        setState((s) => ({ ...s, [id]: "saved" }));
-        setRowError((e) => {
-          const next = { ...e };
-          delete next[id];
-          return next;
-        });
-        // Refresca las estadísticas del encabezado con los datos del servidor.
-        router.refresh();
-        setTimeout(
-          () => setState((s) => (s[id] === "saved" ? { ...s, [id]: "idle" } : s)),
-          2000,
-        );
-      } catch (error) {
-        setState((s) => ({ ...s, [id]: "error" }));
-        setRowError((e) => ({
-          ...e,
-          [id]: error instanceof Error ? error.message : "No se pudo guardar.",
-        }));
-      }
-    },
-    [router],
+  /** La casilla vuelve a enseñar lo que hay guardado. */
+  function dropDraft(id: string, fields: Field[]) {
+    setDrafts((d) => {
+      const next = { ...d[id] };
+      for (const field of fields) delete next[field];
+      return { ...d, [id]: next };
+    });
+  }
+
+  function onSaved(key: string, patch: MemberPatch, confirmed: Confirmed) {
+    const id = memberIdOf(key);
+    onConfirmed(confirmed);
+    dropDraft(
+      id,
+      (Object.keys(patch) as (keyof MemberPatch)[]).filter(
+        (field): field is Field =>
+          field !== "paymentStatus" &&
+          focused.current !== `${id}:${field}` &&
+          !queue.holds(key, field),
+      ),
+    );
+    setError(key, null);
+    setKeyState(key, "saved");
+    setTimeout(
+      () => setState((s) => (s[key] === "saved" ? { ...s, [key]: "idle" } : s)),
+      2000,
+    );
+  }
+
+  /** Qué es lo que no se guardó, dicho para quien lo escribió. */
+  function describeFailure(key: string, patch: MemberPatch) {
+    return key === paymentKey(memberIdOf(key))
+      ? `No se guardó el pago (${describePayment(patch)}); sigue como estaba.`
+      : "No se guardaron los datos.";
+  }
+
+  /**
+   * Avisa cuando la fila ya no está en pantalla para enseñarlo ahí. Es una
+   * ventana del navegador, fea pero imposible de no ver: un pago perdido en
+   * silencio es justo lo que hay que evitar.
+   */
+  function alertFailures(failures: [key: string, patch: MemberPatch][]) {
+    if (failures.length === 0) return;
+    const lines = failures.map(([key, patch]) => {
+      const name = members.find((m) => m.id === memberIdOf(key))?.name ?? "Integrante";
+      return `${name}: ${describeFailure(key, patch)}`;
+    });
+    window.alert([...lines, "Vuelve al grupo e inténtalo de nuevo."].join("\n"));
+  }
+
+  function onFailed(key: string, patch: MemberPatch, error: unknown) {
+    const id = memberIdOf(key);
+    if (!mounted.current) {
+      alertFailures([[key, patch]]);
+      return;
+    }
+
+    // El monto vuelve al guardado. Los textos se quedan: son para corregirlos.
+    if (key === paymentKey(id)) dropDraft(id, ["amountPaid"]);
+    const reason =
+      error instanceof ApiError
+        ? error.message
+        : "No hay conexión con el servidor. Revisa tu internet.";
+    setKeyState(key, "error");
+    setError(key, `${describeFailure(key, patch)} ${reason}`);
+  }
+
+  // La cola vive tanto como la pantalla, pero tiene que llamar siempre a las
+  // funciones del último render.
+  const handlers = useRef({ onSaved, onFailed, alertFailures });
+  handlers.current = { onSaved, onFailed, alertFailures };
+
+  const [queue] = useState(
+    () =>
+      new SaveQueue<MemberPatch, Confirmed>({
+        delayMs: DEBOUNCE_MS,
+        send: (key, body) =>
+          api<Confirmed>(`/api/members/${memberIdOf(key)}`, {
+            method: "PATCH",
+            body,
+            keepalive: true,
+          }),
+        onSending: (key) => setKeyState(key, "saving"),
+        onSaved: (key, patch, result) => handlers.current.onSaved(key, patch, result),
+        onFailed: (key, patch, error) => handlers.current.onFailed(key, patch, error),
+      }),
   );
 
-  /** Aplica el cambio en pantalla al instante y programa el guardado. */
-  const update = useCallback(
-    (id: string, patch: Partial<MemberDTO>) => {
-      setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-      pending.current.set(id, { ...(pending.current.get(id) ?? {}), ...patch });
+  const markChanged = useRefreshOnLeave(() => queue.idle());
 
-      const existing = timers.current.get(id);
-      if (existing) clearTimeout(existing);
-      timers.current.set(id, setTimeout(() => void flush(id), DEBOUNCE_MS));
-      setState((s) => ({ ...s, [id]: "saving" }));
-    },
-    [flush],
-  );
+  function push(key: string, patch: MemberPatch, now = false) {
+    markChanged();
+    setError(key, null);
+    setKeyState(key, "saving");
+    queue.push(key, patch, {
+      now,
+      // De un pago que falló ya se avisó y la casilla volvió atrás: no puede
+      // reaparecer mezclado con el siguiente cambio.
+      replaceFailed: key === paymentKey(memberIdOf(key)),
+    });
+  }
 
-  // Si el usuario cierra la pestaña con cambios sin guardar, avisamos y hacemos
-  // un último intento de envío (keepalive sobrevive al cierre de la página).
   useEffect(() => {
+    mounted.current = true;
+
+    // Cerrar la pestaña: se manda lo que falte y, como no se podrá ver si
+    // llegó, el navegador pregunta antes de salir.
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pending.current.size === 0) return;
-      for (const [id, body] of pending.current) {
-        void fetch(`/api/members/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          keepalive: true,
-        });
-      }
+      if (!queue.isBusy() && queue.failures().length === 0) return;
+      queue.flush();
       e.preventDefault();
     };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, []);
-
-  // Al salir de la pantalla, enviamos de inmediato lo que quedó pendiente.
-  useEffect(() => {
-    const timersMap = timers.current;
-    const pendingMap = pending.current;
-    return () => {
-      for (const t of timersMap.values()) clearTimeout(t);
-      for (const [id, body] of pendingMap) {
-        void fetch(`/api/members/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          keepalive: true,
-        });
-      }
-      pendingMap.clear();
+    // En el celular lo normal no es cerrar sino cambiar de app, y desde ahí el
+    // sistema puede matar la página sin avisar.
+    const onHide = () => {
+      if (document.visibilityState === "hidden") queue.flush();
     };
-  }, []);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("visibilitychange", onHide);
+
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("visibilitychange", onHide);
+      queue.flush();
+
+      // Lo que ya había fallado: quizá justo al salir, sin tiempo de leerlo.
+      const failures = queue.failures();
+      setTimeout(() => handlers.current.alertFailures(failures), 0);
+    };
+  }, [queue]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => r.name.toLowerCase().includes(q));
-  }, [rows, query]);
+    if (!q) return members;
+    return members.filter((m) => m.name.toLowerCase().includes(q));
+  }, [members, query]);
 
-  function onStatusChange(row: MemberDTO, status: PaymentStatus) {
-    const patch: Partial<MemberDTO> = { paymentStatus: status };
+  function onText(id: string, field: Field, text: string) {
+    setDrafts((d) => ({ ...d, [id]: { ...d[id], [field]: text } }));
+
+    if (field !== "amountPaid") {
+      push(detailsKey(id), { [field]: text });
+      return;
+    }
+
+    const amountPaid = parseAmount(text);
+    if (amountPaid === null) {
+      // Está borrando para escribir otro monto: todavía no hay nada que guardar.
+      queue.cancel(paymentKey(id));
+      setKeyState(paymentKey(id), "idle");
+      return;
+    }
+    // El estado se deduce del monto. El select sigue disponible por si hay un
+    // caso especial (por ejemplo, una beca).
+    const paymentStatus = statusForAmount(amountPaid, feeAmount);
+    push(paymentKey(id), { amountPaid, ...(paymentStatus && { paymentStatus }) });
+  }
+
+  function onStatusChange(member: MemberDTO, paymentStatus: PaymentStatus) {
+    const typed = parseAmount(drafts[member.id]?.amountPaid ?? "");
+    const patch: MemberPatch = { paymentStatus };
     // Atajo cómodo: marcar "Pagado" con monto todavía en 0 y costo definido
     // rellena el monto completo. Siempre se puede corregir a mano.
-    if (status === "PAID" && feeAmount != null && row.amountPaid === 0) {
+    if (
+      paymentStatus === "PAID" &&
+      feeAmount != null &&
+      (typed ?? member.amountPaid) === 0
+    ) {
       patch.amountPaid = feeAmount;
-      setAmountText((t) => ({ ...t, [row.id]: String(feeAmount) }));
     }
-    if (status === "UNPAID") {
-      patch.amountPaid = 0;
-      setAmountText((t) => ({ ...t, [row.id]: "0" }));
-    }
-    update(row.id, patch);
+    if (paymentStatus === "UNPAID") patch.amountPaid = 0;
+
+    if (patch.amountPaid !== undefined) dropDraft(member.id, ["amountPaid"]);
+    push(paymentKey(member.id), patch, true);
   }
 
-  function onAmountChange(id: string, text: string) {
-    setAmountText((t) => ({ ...t, [id]: text }));
-    const parsed = Number(text.replace(",", "."));
-    const amountPaid = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-
-    const patch: Partial<MemberDTO> = { amountPaid };
-    // Con un costo por persona definido, el estado se deduce solo del monto:
-    // 80 de 80 -> Pagado, 40 -> Parcial, 0 -> No pagó. El select sigue
-    // disponible por si hay un caso especial (por ejemplo, una beca).
-    if (feeAmount != null && feeAmount > 0) {
-      patch.paymentStatus =
-        amountPaid >= feeAmount ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
-    }
-    update(id, patch);
-  }
-
-  function onMemberCreated(member: MemberDTO) {
-    setRows((prev) => [...prev, member].sort((a, b) => a.name.localeCompare(b.name)));
-    setAmountText((t) => ({ ...t, [member.id]: String(member.amountPaid) }));
-    router.refresh();
+  function onBlur(id: string, field: Field) {
+    focused.current = null;
+    // Al salir de la casilla del monto no hace falta esperar a que siga.
+    if (field === "amountPaid") queue.flush();
+    // Si no queda nada por guardar (o se dejó vacía), se ve lo guardado.
+    if (!queue.holds(keyFor(id, field), field)) dropDraft(id, [field]);
   }
 
   async function onDelete(id: string) {
     try {
-      await api(`/api/members/${id}`, { method: "DELETE" });
-      setRows((prev) => prev.filter((r) => r.id !== id));
-      router.refresh();
+      const { stats } = await api<{ stats: Stats }>(`/api/members/${id}`, {
+        method: "DELETE",
+      });
+      queue.forget(paymentKey(id));
+      queue.forget(detailsKey(id));
+      onRemoved(id, stats);
     } catch (error) {
-      setRowError((e) => ({
-        ...e,
-        [id]: error instanceof Error ? error.message : "No se pudo eliminar.",
-      }));
+      setError(
+        deleteKey(id),
+        error instanceof Error ? error.message : "No se pudo eliminar.",
+      );
     }
   }
 
@@ -188,12 +293,12 @@ export function MembersManager({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">
           Integrantes{" "}
-          <span className="text-muted">({rows.length})</span>
+          <span className="text-muted">({members.length})</span>
         </h2>
-        {canEdit ? <AddMemberButton groupId={groupId} onCreated={onMemberCreated} /> : null}
+        {canEdit ? <AddMemberButton groupId={groupId} onCreated={onAdded} /> : null}
       </div>
 
-      {rows.length > 6 ? (
+      {members.length > 6 ? (
         <input
           type="search"
           className="input"
@@ -204,7 +309,7 @@ export function MembersManager({
         />
       ) : null}
 
-      {rows.length === 0 ? (
+      {members.length === 0 ? (
         <EmptyState
           title="Todavía no hay integrantes"
           description={
@@ -217,29 +322,43 @@ export function MembersManager({
         <EmptyState title="Ningún integrante coincide con la búsqueda" />
       ) : (
         <ul className="space-y-3">
-          {visible.map((row) => (
-            <li key={row.id} className="card p-4">
-              {canEdit ? (
-                <EditableRow
-                  row={row}
-                  amountText={amountText[row.id] ?? String(row.amountPaid)}
-                  saveState={state[row.id] ?? "idle"}
-                  error={rowError[row.id]}
-                  expanded={!!expanded[row.id]}
-                  feeAmount={feeAmount}
-                  onToggleExpanded={() =>
-                    setExpanded((e) => ({ ...e, [row.id]: !e[row.id] }))
-                  }
-                  onField={(patch) => update(row.id, patch)}
-                  onStatus={(s) => onStatusChange(row, s)}
-                  onAmount={(text) => onAmountChange(row.id, text)}
-                  onDelete={() => onDelete(row.id)}
-                />
-              ) : (
-                <ReadOnlyRow row={row} feeAmount={feeAmount} />
-              )}
-            </li>
-          ))}
+          {visible.map((member) => {
+            const keys = [paymentKey(member.id), detailsKey(member.id)];
+            return (
+              <li key={member.id} className="card p-4">
+                {canEdit ? (
+                  <EditableRow
+                    member={member}
+                    draft={drafts[member.id] ?? {}}
+                    saveState={combineStates(keys.map((k) => state[k] ?? "idle"))}
+                    savingPayment={state[keys[0]] === "saving"}
+                    errors={[
+                      ...keys
+                        .filter((k) => errors[k])
+                        .map((k) => ({ message: errors[k], retry: () => queue.retry(k) })),
+                      ...(errors[deleteKey(member.id)]
+                        ? [{ message: errors[deleteKey(member.id)] }]
+                        : []),
+                    ]}
+                    expanded={!!expanded[member.id]}
+                    feeAmount={feeAmount}
+                    onToggleExpanded={() =>
+                      setExpanded((e) => ({ ...e, [member.id]: !e[member.id] }))
+                    }
+                    onText={(field, text) => onText(member.id, field, text)}
+                    onFocusField={(field) =>
+                      (focused.current = `${member.id}:${field}`)
+                    }
+                    onBlurField={(field) => onBlur(member.id, field)}
+                    onStatus={(status) => onStatusChange(member, status)}
+                    onDelete={() => onDelete(member.id)}
+                  />
+                ) : (
+                  <ReadOnlyRow row={member} feeAmount={feeAmount} />
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -248,45 +367,73 @@ export function MembersManager({
 
 // ---------------------------------------------------------------------------
 
+/** Lo más importante de los dos guardados de una fila: el error, luego lo que falta. */
+function combineStates(states: SaveState[]): SaveState {
+  return (
+    (["error", "saving", "saved"] as const).find((s) => states.includes(s)) ?? "idle"
+  );
+}
+
+function describePayment({ amountPaid, paymentStatus }: MemberPatch): string {
+  return [
+    amountPaid !== undefined ? formatCurrency(amountPaid) : null,
+    paymentStatus ? PAYMENT_LABEL[paymentStatus] : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 function EditableRow({
-  row,
-  amountText,
+  member,
+  draft,
   saveState,
-  error,
+  savingPayment,
+  errors,
   expanded,
   feeAmount,
   onToggleExpanded,
-  onField,
+  onText,
+  onFocusField,
+  onBlurField,
   onStatus,
-  onAmount,
   onDelete,
 }: {
-  row: MemberDTO;
-  amountText: string;
+  member: MemberDTO;
+  draft: Draft;
   saveState: SaveState;
-  error?: string;
+  savingPayment: boolean;
+  errors: { message: string; retry?: () => void }[];
   expanded: boolean;
   feeAmount: number | null;
   onToggleExpanded: () => void;
-  onField: (patch: Partial<MemberDTO>) => void;
+  onText: (field: Field, text: string) => void;
+  onFocusField: (field: Field) => void;
+  onBlurField: (field: Field) => void;
   onStatus: (status: PaymentStatus) => void;
-  onAmount: (text: string) => void;
   onDelete: () => void;
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  /** Lo que se está escribiendo o, si no hay nada a medias, lo guardado. */
+  const field = (name: Field) => ({
+    value: draft[name] ?? String(member[name] ?? ""),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      onText(name, e.target.value),
+    onFocus: () => onFocusField(name),
+    onBlur: () => onBlurField(name),
+  });
 
   return (
     <div className="space-y-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <label className="sr-only" htmlFor={`name-${row.id}`}>
+          <label className="sr-only" htmlFor={`name-${member.id}`}>
             Nombre del integrante
           </label>
           <input
-            id={`name-${row.id}`}
+            id={`name-${member.id}`}
             className="input font-semibold"
-            value={row.name}
-            onChange={(e) => onField({ name: e.target.value })}
+            {...field("name")}
             maxLength={120}
           />
         </div>
@@ -295,13 +442,16 @@ function EditableRow({
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
-          <label className="label text-xs" htmlFor={`status-${row.id}`}>
+          <label className="label text-xs" htmlFor={`status-${member.id}`}>
             Estado de pago
           </label>
           <select
-            id={`status-${row.id}`}
-            className="input"
-            value={row.paymentStatus}
+            id={`status-${member.id}`}
+            // Enseña lo guardado, no lo elegido: cambia cuando el servidor lo
+            // confirma. Mientras tanto se ve apagado y arriba pone "Guardando…".
+            className={`input ${savingPayment ? "opacity-60" : ""}`}
+            aria-busy={savingPayment}
+            value={member.paymentStatus}
             onChange={(e) => onStatus(e.target.value as PaymentStatus)}
           >
             <option value="PAID">{PAYMENT_LABEL.PAID}</option>
@@ -311,41 +461,42 @@ function EditableRow({
         </div>
 
         <div>
-          <label className="label text-xs" htmlFor={`amount-${row.id}`}>
+          <label className="label text-xs" htmlFor={`amount-${member.id}`}>
             Monto pagado (S/)
           </label>
           <input
-            id={`amount-${row.id}`}
+            id={`amount-${member.id}`}
             className="input tabular-nums"
             type="number"
             inputMode="decimal"
             step="0.01"
             min="0"
-            value={amountText}
-            onChange={(e) => onAmount(e.target.value)}
-            onFocus={(e) => e.target.select()}
+            {...field("amountPaid")}
+            onFocus={(e) => {
+              onFocusField("amountPaid");
+              e.target.select();
+            }}
           />
         </div>
 
         <div>
-          <label className="label text-xs" htmlFor={`phone-${row.id}`}>
+          <label className="label text-xs" htmlFor={`phone-${member.id}`}>
             Teléfono
           </label>
           <input
-            id={`phone-${row.id}`}
+            id={`phone-${member.id}`}
             className="input"
             type="tel"
             inputMode="tel"
             placeholder="987 654 321"
-            value={row.phone ?? ""}
-            onChange={(e) => onField({ phone: e.target.value })}
+            {...field("phone")}
             maxLength={40}
           />
         </div>
       </div>
 
-      {/* Barra de avance del pago de esta persona, se mueve al escribir. */}
-      <MemberPaymentProgress amountPaid={row.amountPaid} feeAmount={feeAmount} />
+      {/* Barra de avance del pago: solo se mueve cuando el pago está guardado. */}
+      <MemberPaymentProgress amountPaid={member.amountPaid} feeAmount={feeAmount} />
 
       <button
         type="button"
@@ -360,45 +511,42 @@ function EditableRow({
         <div className="space-y-3 border-t border-line pt-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="label text-xs" htmlFor={`ec-name-${row.id}`}>
+              <label className="label text-xs" htmlFor={`ec-name-${member.id}`}>
                 Contacto de emergencia
               </label>
               <input
-                id={`ec-name-${row.id}`}
+                id={`ec-name-${member.id}`}
                 className="input"
                 placeholder="Nombre de la persona"
-                value={row.emergencyContactName ?? ""}
-                onChange={(e) => onField({ emergencyContactName: e.target.value })}
+                {...field("emergencyContactName")}
                 maxLength={120}
               />
             </div>
             <div>
-              <label className="label text-xs" htmlFor={`ec-phone-${row.id}`}>
+              <label className="label text-xs" htmlFor={`ec-phone-${member.id}`}>
                 Teléfono de emergencia
               </label>
               <input
-                id={`ec-phone-${row.id}`}
+                id={`ec-phone-${member.id}`}
                 className="input"
                 type="tel"
                 inputMode="tel"
                 placeholder="987 654 321"
-                value={row.emergencyContactPhone ?? ""}
-                onChange={(e) => onField({ emergencyContactPhone: e.target.value })}
+                {...field("emergencyContactPhone")}
                 maxLength={40}
               />
             </div>
           </div>
 
           <div>
-            <label className="label text-xs" htmlFor={`notes-${row.id}`}>
+            <label className="label text-xs" htmlFor={`notes-${member.id}`}>
               Notas
             </label>
             <textarea
-              id={`notes-${row.id}`}
+              id={`notes-${member.id}`}
               className="input min-h-16 resize-y"
               placeholder="Alergias, observaciones, acuerdos de pago…"
-              value={row.notes ?? ""}
-              onChange={(e) => onField({ notes: e.target.value })}
+              {...field("notes")}
               maxLength={1000}
             />
           </div>
@@ -406,7 +554,7 @@ function EditableRow({
           <div className="flex justify-end">
             {confirmingDelete ? (
               <div className="flex items-center gap-2">
-                <span className="text-sm text-muted">¿Eliminar a {row.name}?</span>
+                <span className="text-sm text-muted">¿Eliminar a {member.name}?</span>
                 <button
                   type="button"
                   className="btn-secondary btn-sm"
@@ -432,9 +580,21 @@ function EditableRow({
         </div>
       ) : null}
 
-      {error ? (
-        <p className="text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>
-      ) : null}
+      {errors.map(({ message, retry }) => (
+        <div
+          key={message}
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-700 dark:text-rose-300"
+        >
+          <span className="min-w-0 flex-1 basis-56">{message}</span>
+          {retry ? (
+            <button type="button" className="btn-secondary btn-sm" onClick={retry}>
+              <RotateCw className="h-4 w-4" aria-hidden="true" />
+              Reintentar
+            </button>
+          ) : null}
+        </div>
+      ))}
     </div>
   );
 }
@@ -516,7 +676,7 @@ function AddMemberButton({
   onCreated,
 }: {
   groupId: string;
-  onCreated: (member: MemberDTO) => void;
+  onCreated: (confirmed: Confirmed) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -538,11 +698,7 @@ function AddMemberButton({
     setSaving(true);
     setError(null);
     try {
-      const { member } = await api<{ member: MemberDTO }>("/api/members", {
-        method: "POST",
-        body,
-      });
-      onCreated(member);
+      onCreated(await api<Confirmed>("/api/members", { method: "POST", body }));
       close();
     } catch (e) {
       // 409 = ya hay alguien con ese nombre. No es un error: es una pregunta.

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Minus,
   MonitorPlay,
@@ -17,16 +16,20 @@ import { api } from "@/lib/api-client";
 import { FormError, Modal } from "@/components/modal";
 import { ShareLink } from "@/components/share-link";
 import type { PollDTO } from "@/lib/types";
+import { useRefreshOnLeave } from "@/lib/use-refresh-on-leave";
 
 /**
  * Encuestas de predicción de un evento. Un evento puede tener varias en
  * paralelo, cada una con su pregunta, su link y su estado abierto/cerrado.
  * Admin y pastor pueden gestionarlas (ver `canManagePolls`).
+ *
+ * Cada cambio devuelve la encuesta tal y como quedó en el servidor, así que se
+ * sustituye esa y no hace falta volver a pedir la página del evento.
  */
 export function PollsManager({
   eventId,
   eventName,
-  polls,
+  polls: initialPolls,
   canManage,
 }: {
   eventId: string;
@@ -34,6 +37,24 @@ export function PollsManager({
   polls: PollDTO[];
   canManage: boolean;
 }) {
+  const [polls, setPolls] = useState(initialPolls);
+  const markChanged = useRefreshOnLeave();
+  useEffect(() => setPolls(initialPolls), [initialPolls]);
+
+  function onSaved(poll: PollDTO) {
+    markChanged();
+    setPolls((current) =>
+      current.some((p) => p.id === poll.id)
+        ? current.map((p) => (p.id === poll.id ? poll : p))
+        : [...current, poll],
+    );
+  }
+
+  function onDeleted(id: string) {
+    markChanged();
+    setPolls((current) => current.filter((p) => p.id !== id));
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -45,7 +66,9 @@ export function PollsManager({
             Votaciones para animar el evento. Cada una tiene su propio enlace.
           </p>
         </div>
-        {canManage ? <PollDialog eventId={eventId} label="Nueva encuesta" /> : null}
+        {canManage ? (
+          <PollDialog eventId={eventId} label="Nueva encuesta" onSaved={onSaved} />
+        ) : null}
       </div>
 
       {polls.length === 0 ? (
@@ -66,6 +89,8 @@ export function PollsManager({
                 eventId={eventId}
                 eventName={eventName}
                 canManage={canManage}
+                onSaved={onSaved}
+                onDeleted={onDeleted}
               />
             </li>
           ))}
@@ -80,13 +105,16 @@ function PollCard({
   eventId,
   eventName,
   canManage,
+  onSaved,
+  onDeleted,
 }: {
   poll: PollDTO;
   eventId: string;
   eventName: string;
   canManage: boolean;
+  onSaved: (poll: PollDTO) => void;
+  onDeleted: (id: string) => void;
 }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [pendingGroup, setPendingGroup] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,11 +123,11 @@ function PollCard({
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/polls/${poll.id}`, {
+      const saved = await api<{ poll: PollDTO }>(`/api/polls/${poll.id}`, {
         method: "PATCH",
         body: { isActive: !poll.isActive },
       });
-      router.refresh();
+      onSaved(saved.poll);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cambiar el estado.");
     } finally {
@@ -112,11 +140,11 @@ function PollCard({
     setPendingGroup(groupId);
     setError(null);
     try {
-      await api(`/api/polls/${poll.id}/manual-votes`, {
+      const saved = await api<{ poll: PollDTO }>(`/api/polls/${poll.id}/manual-votes`, {
         method: "POST",
         body: { groupId, delta },
       });
-      router.refresh();
+      onSaved(saved.poll);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo registrar el voto.");
     } finally {
@@ -263,16 +291,22 @@ function PollCard({
             poll={poll}
             label="Editar"
             className="btn-secondary btn-sm"
+            onSaved={onSaved}
           />
-          <DeletePoll poll={poll} />
+          <DeletePoll poll={poll} onDeleted={onDeleted} />
         </div>
       ) : null}
     </div>
   );
 }
 
-function DeletePoll({ poll }: { poll: PollDTO }) {
-  const router = useRouter();
+function DeletePoll({
+  poll,
+  onDeleted,
+}: {
+  poll: PollDTO;
+  onDeleted: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -282,11 +316,9 @@ function DeletePoll({ poll }: { poll: PollDTO }) {
     setError(null);
     try {
       await api(`/api/polls/${poll.id}`, { method: "DELETE" });
-      setOpen(false);
-      router.refresh();
+      onDeleted(poll.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo eliminar.");
-    } finally {
       setBusy(false);
     }
   }
@@ -338,13 +370,14 @@ function PollDialog({
   poll,
   label,
   className,
+  onSaved,
 }: {
   eventId: string;
   poll?: PollDTO;
   label: string;
   className?: string;
+  onSaved: (poll: PollDTO) => void;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -357,13 +390,14 @@ function PollDialog({
         question: String(formData.get("question") ?? ""),
         isActive: formData.get("isActive") === "on",
       };
-      if (poll) {
-        await api(`/api/polls/${poll.id}`, { method: "PATCH", body });
-      } else {
-        await api("/api/polls", { method: "POST", body: { ...body, eventId } });
-      }
+      const saved = poll
+        ? await api<{ poll: PollDTO }>(`/api/polls/${poll.id}`, { method: "PATCH", body })
+        : await api<{ poll: PollDTO }>("/api/polls", {
+            method: "POST",
+            body: { ...body, eventId },
+          });
       setOpen(false);
-      router.refresh();
+      onSaved(saved.poll);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error inesperado.");
     } finally {

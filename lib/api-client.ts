@@ -21,12 +21,18 @@ export class ApiError extends Error {
  */
 export async function api<T = unknown>(
   url: string,
-  options: { method?: string; body?: unknown } = {},
+  options: {
+    method?: string;
+    body?: unknown;
+    /** Que el envío termine aunque se cierre la página mientras tanto. */
+    keepalive?: boolean;
+  } = {},
 ): Promise<T> {
   const response = await fetch(url, {
     method: options.method ?? "GET",
     headers: { "Content-Type": "application/json" },
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    keepalive: options.keepalive,
   });
 
   const data = (await response.json().catch(() => ({}))) as {
