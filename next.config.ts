@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // La app no usa next/image. Sin esto, su servicio de reducir imágenes queda
+  // abierto a cualquiera, y en Vercel gasta la cuota del plan.
+  images: { unoptimized: true },
 
   async headers() {
     return [
