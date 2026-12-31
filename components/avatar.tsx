@@ -6,7 +6,6 @@ const TONE = {
   ok: "bg-emerald-500/15 text-ok",
   warn: "bg-amber-500/15 text-warn",
   bad: "bg-red-500/12 text-bad",
-  frame: "bg-white/15 text-white",
 } as const;
 
 /** El círculo con las iniciales. Es adorno: el nombre va siempre al lado. */

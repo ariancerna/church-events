@@ -26,7 +26,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     orientation: "portrait",
     // Color del fondo mientras arranca, y de la barra de estado.
-    background_color: "#254f7c",
+    background_color: "#2a6199",
     theme_color: "#2a6199",
     categories: ["productivity", "utilities"],
     icons: [

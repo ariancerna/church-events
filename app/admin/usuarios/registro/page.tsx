@@ -35,7 +35,7 @@ export default async function UserLogPage({ searchParams }: Props) {
       back={{ href: "/admin/usuarios", label: "Usuarios" }}
       title="Registro de cuentas"
       meta={
-        <p className="max-w-xl">
+        <p className="max-w-xl xl:max-w-none">
           Cada usuario creado, editado o eliminado deja una línea aquí. Nadie puede
           editarla ni borrarla.
         </p>
@@ -52,7 +52,7 @@ export default async function UserLogPage({ searchParams }: Props) {
             {groupByDay(entries).map((day) => (
               <section key={day.label}>
                 <h2 className="section-title mb-3">{day.label}</h2>
-                <ul className="list">
+                <ul className="list list-2">
                   {day.entries.map((entry) => (
                     <li key={entry.id} className="p-4 sm:px-5">
                       <LogEntry entry={entry} />

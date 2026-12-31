@@ -58,7 +58,10 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <form action={onSubmit} className="space-y-6">
+    <form
+      action={onSubmit}
+      className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2 xl:[&>:not(section)]:col-span-2"
+    >
       <section className="card space-y-4 p-5">
         <h2 className="text-lg font-bold">Mis datos</h2>
 
@@ -203,7 +206,11 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         </p>
       ) : null}
 
-      <button type="submit" className="btn-primary w-full" disabled={saving}>
+      <button
+        type="submit"
+        className="btn-primary w-full sm:w-auto sm:justify-self-start"
+        disabled={saving}
+      >
         {saving ? "Guardando…" : "Guardar cambios"}
       </button>
     </form>

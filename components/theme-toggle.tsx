@@ -11,15 +11,32 @@ const OPTIONS = [
 ] as const;
 
 /** El botón de las cabeceras: cambia entre claro y oscuro de un toque. */
-export function ThemeButton() {
+export function ThemeButton({ onFrame = false }: { onFrame?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
+
+  // La barra del navegador del celular sigue al sistema, pero aquí se puede
+  // elegir otra tonalidad: sin esto quedaría blanca sobre la app en oscuro.
+  useEffect(() => {
+    if (!resolvedTheme) return;
+    for (const meta of document.querySelectorAll<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    )) {
+      meta.dataset.scheme ??= meta.getAttribute("media")?.includes("dark") ? "dark" : "light";
+      meta.setAttribute("media", meta.dataset.scheme === resolvedTheme ? "all" : "not all");
+    }
+  }, [resolvedTheme]);
+
   return (
     <button
       type="button"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Cambiar entre claro y oscuro"
       title="Cambiar entre claro y oscuro"
-      className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition hover:bg-white/20"
+      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition ${
+        onFrame
+          ? "border-white/25 bg-white/10 text-white hover:bg-white/20"
+          : "border-line-strong bg-surface text-fg hover:bg-surface-2"
+      }`}
     >
       {/* Los dos iconos van en el HTML y decide el CSS: el servidor no sabe el
           tema de cada quien. */}

@@ -5,8 +5,7 @@ import { DateTile } from "@/components/date-tile";
 import { EventDialog } from "@/components/event-dialog";
 import { EventFilters } from "@/components/event-filters";
 import { Figures, Page, SectionHeader } from "@/components/page";
-import { StatsRing } from "@/components/stats-ring";
-import { EmptyState, PaymentBar } from "@/components/ui";
+import { EmptyState, ProgressBar } from "@/components/ui";
 import { getEventSummaries, getEventTypes } from "@/lib/data";
 import { countdown, formatEventDate, splitEvents } from "@/lib/event-date";
 import { formatCurrency } from "@/lib/format";
@@ -33,6 +32,8 @@ export async function EventsView({
   const total = sumStats(events.map((e) => e.stats));
   const filtering = Boolean(eventType) || includeArchived;
   const { next, upcoming, past } = splitEvents(events);
+  const others = upcoming.length + past.length > 0;
+  const split = next !== null && others;
   const hrefOf = (event: EventSummary) => `${basePath}/eventos/${event.id}`;
 
   return (
@@ -56,7 +57,7 @@ export async function EventsView({
       }
       actions={
         canManage && events.length > 0 ? (
-          <EventDialog label="Nuevo evento" className="btn-hero" />
+          <EventDialog label="Nuevo evento" className="btn-primary" />
         ) : null
       }
     >
@@ -85,19 +86,39 @@ export async function EventsView({
           }
         />
       ) : (
-        <div className="space-y-10">
-          {next ? <NextEvent event={next} href={hrefOf(next)} /> : null}
-          {upcoming.length > 0 ? (
+        // En un monitor ancho, el próximo a la izquierda y los demás al lado.
+        <div
+          className={
+            split ? "grid grid-cols-1 items-start gap-10 2xl:grid-cols-2" : "space-y-10"
+          }
+        >
+          {next ? (
             <section>
-              <SectionHeader title={next ? "Después" : "En curso"} />
-              <EventList events={upcoming} hrefOf={hrefOf} />
+              {split ? (
+                <div className="hidden 2xl:block">
+                  <SectionHeader title="El próximo" />
+                </div>
+              ) : null}
+              <NextEvent event={next} href={hrefOf(next)} />
             </section>
           ) : null}
-          {past.length > 0 ? (
-            <section>
-              <SectionHeader title={includeArchived ? "Pasados y archivados" : "Pasados"} />
-              <EventList events={past} hrefOf={hrefOf} />
-            </section>
+          {others ? (
+            <div className="space-y-10">
+              {upcoming.length > 0 ? (
+                <section>
+                  <SectionHeader title={next ? "Después" : "En curso"} />
+                  <EventList events={upcoming} hrefOf={hrefOf} wide={!split} />
+                </section>
+              ) : null}
+              {past.length > 0 ? (
+                <section>
+                  <SectionHeader
+                    title={includeArchived ? "Pasados y archivados" : "Pasados"}
+                  />
+                  <EventList events={past} hrefOf={hrefOf} wide={!split} />
+                </section>
+              ) : null}
+            </div>
           ) : null}
         </div>
       )}
@@ -111,7 +132,7 @@ function NextEvent({ event, href }: { event: EventSummary; href: string }) {
   return (
     <Link
       href={href}
-      className="card group block p-5 transition hover:border-accent sm:p-7"
+      className="card group block p-5 transition hover:border-line-strong sm:p-7"
     >
       <div className="flex items-start gap-4 sm:gap-6">
         <DateTile date={event.date} size="lg" />
@@ -131,11 +152,6 @@ function NextEvent({ event, href }: { event: EventSummary; href: string }) {
       ) : null}
 
       <div className="mt-6 flex items-center gap-5 border-t border-line pt-6 sm:gap-8">
-        <StatsRing
-          stats={stats}
-          showCaption
-          className="h-24 w-24 text-[17px] sm:h-32 sm:w-32 sm:text-xl"
-        />
         <div className="min-w-0 flex-1">
           <p className="font-display text-3xl font-extrabold leading-none tracking-tight sm:text-4xl">
             {formatCurrency(stats.collected)}
@@ -145,7 +161,7 @@ function NextEvent({ event, href }: { event: EventSummary; href: string }) {
               ? `de ${formatCurrency(stats.expected)}`
               : "recaudado hasta ahora"}
           </p>
-          <PaymentBar stats={stats} className="mt-4 h-2.5" />
+          <ProgressBar stats={stats} className="mt-4 h-2" />
           <p className="mt-2 text-sm text-muted">
             <strong className="text-fg">{stats.paid}</strong> de{" "}
             <strong className="text-fg">{stats.totalMembers}</strong> ya pagaron
@@ -165,12 +181,15 @@ function NextEvent({ event, href }: { event: EventSummary; href: string }) {
 function EventList({
   events,
   hrefOf,
+  wide,
 }: {
   events: EventSummary[];
   hrefOf: (event: EventSummary) => string;
+  /** Tiene toda la pantalla para ella: cabe en dos columnas. */
+  wide: boolean;
 }) {
   return (
-    <ul className="list">
+    <ul className={`list ${wide ? "list-2" : ""}`}>
       {events.map((event) => (
         <li key={event.id}>
           <Link
@@ -196,7 +215,7 @@ function EventList({
               <span className="mb-2 block text-right font-display text-lg font-bold">
                 {formatCurrency(event.stats.collected)}
               </span>
-              <PaymentBar stats={event.stats} />
+              <ProgressBar stats={event.stats} />
             </span>
             <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
           </Link>

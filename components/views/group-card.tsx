@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-import { StatsRing } from "@/components/stats-ring";
-import { PaymentBar } from "@/components/ui";
+import { ProgressBar } from "@/components/ui";
 import { formatCurrency } from "@/lib/format";
 import type { GroupSummary } from "@/lib/types";
 
@@ -30,8 +29,7 @@ export function GroupCard({
         href={href}
         className="flex flex-1 flex-col rounded-2xl p-5 transition hover:bg-surface-2"
       >
-        <span className="flex items-center gap-4">
-          <StatsRing stats={stats} className="h-[4.75rem] w-[4.75rem] text-sm" />
+        <span className="flex items-start gap-4">
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 break-words font-display text-xl font-bold leading-tight">
               {group.name}
@@ -41,22 +39,24 @@ export function GroupCard({
                 Líder: {group.leaderName ?? "sin asignar"}
               </span>
             ) : null}
-            <span className="mt-1 block text-sm text-muted">
-              {formatCurrency(stats.collected)}
-              {stats.expected != null ? ` de ${formatCurrency(stats.expected)}` : ""}
-            </span>
           </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+          <ChevronRight className="mt-0.5 h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
         </span>
 
         {group.mission ? (
-          <span className="mt-4 line-clamp-2 border-l-2 border-accent pl-3 text-sm text-muted">
+          <span className="mt-3 line-clamp-2 border-l-2 border-line-strong pl-3 text-sm text-muted">
             {group.mission}
           </span>
         ) : null}
 
         <span className="mt-auto block pt-5">
-          <PaymentBar stats={stats} className="h-2.5" />
+          <span className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-muted">
+            <strong className="font-display text-lg text-fg">
+              {formatCurrency(stats.collected)}
+            </strong>
+            {stats.expected != null ? `de ${formatCurrency(stats.expected)}` : null}
+          </span>
+          <ProgressBar stats={stats} className="mt-2 h-1.5" />
           <span className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm text-muted">
             <span>
               <strong className="text-fg">{stats.paid}</strong> de{" "}

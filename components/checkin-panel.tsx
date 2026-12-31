@@ -6,7 +6,6 @@ import { Check, CircleCheck, Printer, QrCode, TriangleAlert, X } from "lucide-re
 
 import { Avatar } from "@/components/avatar";
 import type { Confirmed } from "@/components/group-workspace";
-import { Ring } from "@/components/ring";
 import { EmptyState } from "@/components/ui";
 import { api } from "@/lib/api-client";
 import { formatTime, percent } from "@/lib/format";
@@ -121,18 +120,22 @@ export function CheckInPanel({
       <h2 className="sr-only">Llegada al evento</h2>
 
       <div className="space-y-4 lg:sticky lg:top-20">
-        <div className="card flex items-center gap-5 p-5 lg:flex-col lg:py-8">
-          <Ring
-            arcs={[{ value: percent(arrived, total), className: "stroke-emerald-500" }]}
-            label={`Llegaron ${arrived} de ${total}`}
-            className="h-28 w-28 lg:h-44 lg:w-44"
+        <div className="card p-5">
+          <p className="font-display text-5xl font-extrabold tracking-tight">
+            <span className="sr-only">Llegaron </span>
+            {arrived}
+            <span className="text-2xl font-bold text-muted"> de {total}</span>
+          </p>
+          <div
+            aria-hidden="true"
+            className="mt-3 h-2 w-full overflow-hidden rounded-full bg-line"
           >
-            <span className="font-display text-3xl font-extrabold tracking-tight lg:text-5xl">
-              {arrived}
-              <span className="text-muted">/{total}</span>
-            </span>
-          </Ring>
-          <div className="lg:text-center">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-[width]"
+              style={{ width: `${percent(arrived, total)}%` }}
+            />
+          </div>
+          <div className="mt-4">
             <p className="font-display text-xl font-bold leading-tight">
               {arrived === total
                 ? "¡Ya están todos!"
@@ -194,7 +197,7 @@ export function CheckInPanel({
 
       {/* La lista no se reordena al marcar: la persona de abajo no debe saltar
           justo cuando se va a tocar su nombre. */}
-      <ul className="list">
+      <ul className="list list-2">
         {members.map((member) => {
           const busy = busyId === member.id;
           return (

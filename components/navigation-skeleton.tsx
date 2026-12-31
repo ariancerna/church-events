@@ -56,10 +56,7 @@ export function NavigationSkeleton() {
 
   if (!visible) return null;
   return (
-    <div className="frame fixed inset-0 z-30 flex flex-col overflow-hidden md:left-64 print:hidden">
-      <span aria-hidden="true" className="absolute right-14 top-12 md:right-28 md:top-20">
-        <span className="ripples" />
-      </span>
+    <div className="fixed inset-0 z-30 flex flex-col overflow-hidden bg-bg lg:left-64 print:hidden">
       <PanelSkeleton />
     </div>
   );

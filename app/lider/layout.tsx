@@ -2,6 +2,9 @@ import { AppShell } from "@/components/app-shell";
 import { LEADER_NAV } from "@/lib/nav";
 import { requirePageLeader } from "@/lib/page-guards";
 import { ROLE_LABEL } from "@/lib/permissions";
+import { PANEL_VIEWPORT } from "@/lib/theme-color";
+
+export const viewport = PANEL_VIEWPORT;
 
 export default async function LeaderLayout({
   children,

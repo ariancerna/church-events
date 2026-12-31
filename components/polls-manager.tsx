@@ -80,7 +80,7 @@ export function PollsManager({
           }
         />
       ) : (
-        <ul className="space-y-4">
+        <ul className="grid grid-cols-1 items-start gap-4 2xl:grid-cols-2">
           {polls.map((poll) => (
             <li key={poll.id}>
               <PollCard
@@ -223,7 +223,7 @@ function PollCard({
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
                 <div
-                  className="h-full rounded-full bg-accent transition-[width]"
+                  className="h-full rounded-full bg-brand transition-[width]"
                   style={{ width: `${r.percent}%` }}
                 />
               </div>
@@ -259,7 +259,7 @@ function PollCard({
         href={`/votar/${poll.votingCode}/proyectar`}
         target="_blank"
         rel="noopener noreferrer"
-        className="btn-secondary btn-sm mt-3 w-full"
+        className="btn-secondary btn-sm mt-3 w-full sm:w-auto"
       >
         <MonitorPlay className="h-4 w-4" aria-hidden="true" />
         Proyectar (QR grande + resultados en vivo)

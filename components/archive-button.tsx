@@ -43,7 +43,7 @@ export function ArchiveButton({
     <>
       <button
         type="button"
-        className="btn-glass btn-sm"
+        className="btn-secondary btn-sm"
         onClick={toggle}
         disabled={busy}
         title={

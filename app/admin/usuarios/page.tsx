@@ -33,9 +33,9 @@ export default async function UsersPage() {
       meta="Cada persona entra con su propio usuario y contraseña."
       actions={
         <>
-          <UserDialog label="Nuevo usuario" className="btn-hero" />
+          <UserDialog label="Nuevo usuario" className="btn-primary" />
           {canViewUserLog(currentUser.role) ? (
-            <Link href="/admin/usuarios/registro" className="btn-glass">
+            <Link href="/admin/usuarios/registro" className="btn-secondary">
               <ShieldAlert className="h-4 w-4" aria-hidden="true" />
               Ver registro
             </Link>
@@ -48,25 +48,29 @@ export default async function UsersPage() {
           <ResetRequests requests={resetRequests} users={users} />
         ) : null}
 
-        {ROLES.map(({ role, title }) => {
-          const people = users.filter((user) => user.role === role);
-          if (people.length === 0) return null;
-          return (
-            <section key={role}>
-              <h2 className="section-title mb-3">
-                {title}{" "}
-                <span className="font-semibold text-muted">({people.length})</span>
-              </h2>
-              <ul className="list">
-                {people.map((user) => (
-                  <li key={user.id}>
-                    <UserRow user={user} isSelf={user.id === currentUser.id} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        {/* Administradores y pastores son pocos: en un monitor ancho van a la par. */}
+        <div className="grid grid-cols-1 items-start gap-10 2xl:grid-cols-2">
+          {ROLES.map(({ role, title }) => {
+            const people = users.filter((user) => user.role === role);
+            if (people.length === 0) return null;
+            const leaders = role === "LEADER";
+            return (
+              <section key={role} className={leaders ? "2xl:col-span-2" : undefined}>
+                <h2 className="section-title mb-3">
+                  {title}{" "}
+                  <span className="font-semibold text-muted">({people.length})</span>
+                </h2>
+                <ul className={`list ${leaders ? "list-2" : ""}`}>
+                  {people.map((user) => (
+                    <li key={user.id}>
+                      <UserRow user={user} isSelf={user.id === currentUser.id} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
 
         <details className="group card">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 font-semibold [&::-webkit-details-marker]:hidden">
@@ -96,7 +100,7 @@ function toEditable({ id, name, username, email, role, active }: User): Editable
 
 function UserRow({ user, isSelf }: { user: User; isSelf: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:px-5">
+    <div className="flex h-full flex-wrap content-center items-center gap-x-4 gap-y-3 p-4 sm:px-5">
       <div className="flex min-w-0 flex-1 basis-64 items-center gap-3 sm:gap-4">
         <Avatar name={user.name} tone={user.active ? "brand" : "neutral"} />
         <div className="min-w-0">

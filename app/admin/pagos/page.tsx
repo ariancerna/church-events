@@ -46,7 +46,7 @@ export default async function PaymentLogPage({ searchParams }: Props) {
     <Page
       title="Pagos"
       meta={
-        <p className="max-w-xl">
+        <p className="max-w-xl xl:max-w-none">
           Cada cambio de monto o de estado, con quién lo hizo y cuándo. Nadie puede
           editarlo ni borrarlo.
         </p>
@@ -79,7 +79,7 @@ export default async function PaymentLogPage({ searchParams }: Props) {
             {groupByDay(entries).map((day) => (
               <section key={day.label}>
                 <h2 className="section-title mb-3">{day.label}</h2>
-                <ul className="list">
+                <ul className="list list-2">
                   {day.entries.map((entry) => (
                     <li key={entry.id} className="p-4 sm:px-5">
                       <LogEntry entry={entry} />

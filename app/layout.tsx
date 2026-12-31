@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegistration } from "@/components/pwa";
 import { APP_NAME, APP_TITLE, CHURCH_NAME } from "@/lib/branding";
+import { FRAME_THEME_COLOR } from "@/lib/theme-color";
 
 // Las mismas dos fuentes de la web de la iglesia. next/font las descarga al
 // construir y las sirve desde la propia app: el navegador no llama a Google.
@@ -42,12 +43,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // La barra del navegador sigue el azul de la portada (--frame-1), para que
-  // las dos se vean de una pieza.
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#2a6199" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c3a5c" },
-  ],
+  themeColor: FRAME_THEME_COLOR,
 };
 
 export default function RootLayout({

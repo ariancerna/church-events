@@ -10,13 +10,12 @@ import { PackingListEditor } from "@/components/packing-list-editor";
 import { Figures, Page, SectionHeader } from "@/components/page";
 import { PollsManager } from "@/components/polls-manager";
 import { ShareLink } from "@/components/share-link";
-import { HeroRing } from "@/components/stats-ring";
 import { Tabs } from "@/components/tabs";
 import { EmptyState, StatsPanel } from "@/components/ui";
 import { GroupCard } from "@/components/views/group-card";
 import { getEventDetail, getEventPolls, getLeaderOptions } from "@/lib/data";
 import { countdown, formatEventDate } from "@/lib/event-date";
-import { formatCurrency } from "@/lib/format";
+import { collectedPercent, formatCurrency } from "@/lib/format";
 import { toChartGroups } from "@/lib/stats";
 
 /** Detalle de un evento: grupos, cifras, encuestas y lo que ven los papás. */
@@ -60,18 +59,21 @@ export async function EventDetailView({
               .join(" · ")}
           </p>
           {event.isArchived || remaining ? (
-            <p className="mt-3 inline-flex min-h-7 items-center rounded-full bg-white/15 px-3 text-sm font-bold text-white">
+            <p className="mt-3 inline-flex min-h-7 items-center rounded-full bg-accent/15 px-3 text-sm font-bold text-brand">
               {event.isArchived ? "Archivado" : remaining}
             </p>
           ) : null}
         </>
       }
-      figure={<HeroRing stats={stats} />}
       figures={
         <Figures
           items={[
             { label: "inscritos", value: stats.totalMembers },
-            { label: "recaudado", value: formatCurrency(stats.collected) },
+            {
+              label: "recaudado",
+              value: formatCurrency(stats.collected),
+              detail: collectedPercent(stats),
+            },
             ...(stats.pending != null
               ? [{ label: "por recaudar", value: formatCurrency(stats.pending) }]
               : []),
@@ -82,7 +84,7 @@ export async function EventDetailView({
         <>
           <a
             href={`/api/export/evento/${event.id}`}
-            className="btn-glass btn-sm"
+            className="btn-secondary btn-sm"
             download
           >
             <FileDown className="h-4 w-4" aria-hidden="true" />
@@ -90,14 +92,14 @@ export async function EventDetailView({
           </a>
           {canManage ? (
             <>
-              <EventDialog event={event} label="Editar" className="btn-glass btn-sm" />
+              <EventDialog event={event} label="Editar" className="btn-secondary btn-sm" />
               <ArchiveButton eventId={event.id} isArchived={event.isArchived} />
               <DeleteButton
                 url={`/api/events/${event.id}`}
                 title="Eliminar evento"
                 description={`Se eliminará "${event.name}", sus ${event.groupCount} grupo(s), los ${stats.totalMembers} integrante(s) inscritos, sus fotos y sus encuestas. Si solo quieres que deje de aparecer en el listado, usa "Archivar".`}
                 redirectTo={basePath}
-                className="btn-glass btn-sm"
+                className="btn-secondary btn-sm"
                 compact
               />
             </>
@@ -136,7 +138,7 @@ export async function EventDetailView({
                     }
                   />
                 ) : (
-                  <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <ul className="card-grid">
                     {groups.map((group) => (
                       <li key={group.id}>
                         <GroupCard

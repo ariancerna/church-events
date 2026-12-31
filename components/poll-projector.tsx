@@ -50,9 +50,9 @@ export function PollProjector({
   const leader = ordered[0];
 
   return (
-    // Siempre en azul oscuro, esté el tema que esté: en una sala a oscuras una
+    // Siempre en oscuro, esté el tema que esté: en una sala a oscuras una
     // pantalla blanca deslumbra y el QR se distingue peor.
-    <div ref={rootRef} className="frame flex min-h-dvh flex-col px-6 py-6 lg:px-12 lg:py-10">
+    <div ref={rootRef} className="frame flex min-h-dvh flex-col bg-[#0a0e1a] px-6 py-6 lg:px-12 lg:py-10">
       <div className="mb-8 flex items-start justify-between gap-6">
         <div className="min-w-0">
           <p className="on-frame text-base font-semibold sm:text-xl">{results.eventName}</p>
@@ -88,7 +88,6 @@ export function PollProjector({
         <div className="flex flex-col items-center text-center">
           {/* Fondo blanco fijo: un QR sobre fondo oscuro no se escanea. */}
           <div className="relative">
-            <span className="ripples" aria-hidden="true" />
             <div className="rounded-3xl bg-white p-4 sm:p-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -125,7 +124,7 @@ export function PollProjector({
                     <div
                       aria-hidden="true"
                       className={`absolute inset-y-0 left-0 -z-10 transition-[width] duration-700 ease-out ${
-                        isLeader ? "bg-[#357abd]" : "bg-white/15"
+                        isLeader ? "bg-primary" : "bg-white/15"
                       }`}
                       style={{ width: `${option.percent}%` }}
                     />

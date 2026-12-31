@@ -65,3 +65,14 @@ export function percent(part: number, total: number): number {
   if (!total) return 0;
   return Math.round((part / total) * 100);
 }
+
+/** "70%" de lo que se espera juntar, o nada si el evento no tiene costo. */
+export function collectedPercent({
+  collected,
+  expected,
+}: {
+  collected: number;
+  expected: number | null;
+}): string | null {
+  return expected ? `${percent(collected, expected)}%` : null;
+}

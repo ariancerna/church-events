@@ -45,7 +45,7 @@ export async function QrSheet({
       actions={codes.length > 0 ? <PrintButton /> : null}
     >
       {codes.length > 0 ? (
-        <p className="mb-6 max-w-2xl text-muted print:hidden">
+        <p className="mb-6 max-w-2xl text-muted xl:max-w-none print:hidden">
           Imprime esta hoja, recorta cada recuadro y entrégale el suyo a cada
           integrante. El día del evento, escanéalos desde la pestaña Llegada del grupo.
         </p>
@@ -57,7 +57,7 @@ export async function QrSheet({
           description="Aparecerá uno por cada integrante que inscribas en el grupo."
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 print:grid-cols-3 print:gap-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 print:grid-cols-3 print:gap-2">
           {codes.map((code) => (
             <div
               key={code.id}

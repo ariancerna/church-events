@@ -25,7 +25,7 @@ export default async function ProfilePage() {
       meta={`${ROLE_LABEL[profile.role]} · desde el ${formatDate(profile.createdAt)}`}
       actions={
         <form action={signOutAction}>
-          <button type="submit" className="btn-glass">
+          <button type="submit" className="btn-secondary">
             <LogOut className="h-4 w-4" aria-hidden="true" />
             Cerrar sesión
           </button>

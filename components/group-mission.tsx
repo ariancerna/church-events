@@ -48,16 +48,16 @@ export function GroupMission({
   if (!saved && !canEdit) return null;
 
   return (
-    <div className="mt-6 flex max-w-xl items-center gap-3 rounded-2xl bg-white/10 py-2.5 pl-4 pr-2.5">
-      <Flag className="on-frame h-5 w-5 shrink-0" aria-hidden="true" />
+    <div className="flex max-w-xl items-center gap-3 rounded-2xl bg-surface-2 py-2.5 pl-4 pr-2.5">
+      <Flag className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
       <p className="min-w-0 flex-1 whitespace-pre-line break-words text-[15px] leading-snug">
-        <span className="on-frame">Misión: </span>
+        <span className="text-muted">Misión: </span>
         <strong className="font-semibold">{saved || "todavía sin escribir"}</strong>
       </p>
       {canEdit ? (
         <button
           type="button"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface transition hover:bg-line"
           title={saved ? "Cambiar la misión" : "Escribir la misión"}
           onClick={() => {
             setError(null);

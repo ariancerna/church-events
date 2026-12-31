@@ -3,8 +3,7 @@ import { ChevronRight } from "lucide-react";
 
 import { GroupsCharts } from "@/components/groups-charts";
 import { Figures, Page, SectionHeader } from "@/components/page";
-import { HeroRing } from "@/components/stats-ring";
-import { EmptyState, PaymentBar, StatsPanel } from "@/components/ui";
+import { EmptyState, ProgressBar, StatsPanel } from "@/components/ui";
 import { getAllGroupSummaries, getEventSummaries } from "@/lib/data";
 import { formatCurrency } from "@/lib/format";
 import { sumStats, toChartGroups } from "@/lib/stats";
@@ -32,7 +31,6 @@ export async function StatsView({ basePath }: { basePath: string }) {
     <Page
       title="Estadísticas"
       meta="Todos los eventos y grupos, también los archivados."
-      figure={<HeroRing stats={total} />}
       figures={
         <Figures
           items={[
@@ -56,7 +54,7 @@ export async function StatsView({ basePath }: { basePath: string }) {
               <li key={event.id}>
                 <Link
                   href={`${basePath}/eventos/${event.id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-4 transition hover:bg-surface-2 sm:px-5 md:grid-cols-[minmax(0,1fr)_14rem_9rem_auto]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-4 transition hover:bg-surface-2 sm:px-5 md:grid-cols-[minmax(0,1fr)_14rem_9rem_auto] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_9rem_auto] 2xl:gap-x-10"
                 >
                   <span className="min-w-0">
                     <span className="line-clamp-2 break-words font-display text-lg font-bold leading-tight">
@@ -73,7 +71,7 @@ export async function StatsView({ basePath }: { basePath: string }) {
                     aria-hidden="true"
                   />
                   <span className="col-span-2 md:col-span-1">
-                    <PaymentBar stats={event.stats} className="h-2.5" />
+                    <ProgressBar stats={event.stats} />
                     <span className="mt-1.5 block text-sm text-muted">
                       {event.stats.paid} de {event.stats.totalMembers} pagaron todo
                     </span>

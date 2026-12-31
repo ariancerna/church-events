@@ -3,12 +3,11 @@ import { ExternalLink, QrCode, Wallet } from "lucide-react";
 
 import { DateTile } from "@/components/date-tile";
 import { Figures, Page } from "@/components/page";
-import { HeroRing } from "@/components/stats-ring";
 import { EmptyState } from "@/components/ui";
 import { GroupCard } from "@/components/views/group-card";
 import { getEventsForLeader } from "@/lib/data";
 import { countdown, formatEventDate } from "@/lib/event-date";
-import { formatCurrency } from "@/lib/format";
+import { collectedPercent, formatCurrency } from "@/lib/format";
 import { requirePageLeader } from "@/lib/page-guards";
 import { firstName } from "@/lib/people";
 import { sumStats } from "@/lib/stats";
@@ -38,12 +37,15 @@ export default async function LeaderHomePage() {
           ? "Este es tu grupo. Entra para cobrar o pasar lista."
           : `Tienes ${allGroups.length} grupos a cargo.`
       }
-      figure={<HeroRing stats={total} />}
       figures={
         <Figures
           items={[
             { label: "integrantes", value: total.totalMembers },
-            { label: "recaudado", value: formatCurrency(total.collected) },
+            {
+              label: "recaudado",
+              value: formatCurrency(total.collected),
+              detail: collectedPercent(total),
+            },
             { label: "todavía deben", value: total.partial + total.unpaid },
           ]}
         />
@@ -64,7 +66,7 @@ export default async function LeaderHomePage() {
                 </div>
               </div>
 
-              <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <ul className="card-grid">
                 {event.groups.map((group) => (
                   <li key={group.id}>
                     <GroupCard

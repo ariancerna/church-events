@@ -7,25 +7,30 @@ function Bone({ className }: { className: string }) {
   return <div className={`animate-pulse rounded-lg bg-line ${className}`} />;
 }
 
-/** Una pantalla en camino: la portada con su título y la hoja con una lista. */
+/** Una pantalla en camino: la cabecera con su título y, debajo, una lista. */
 export function PanelSkeleton() {
   return (
     <div role="status" className="flex flex-1 flex-col">
       <span className="sr-only">Cargando…</span>
-      <div aria-hidden="true" className="px-4 pb-8 pt-20 sm:px-8 md:pb-10 md:pt-9">
-        <div className="mx-auto max-w-5xl animate-pulse space-y-4">
-          <div className="h-10 w-3/5 max-w-sm rounded-xl bg-white/20" />
-          <div className="h-4 w-4/5 max-w-md rounded-lg bg-white/15" />
-          <div className="flex gap-8 pt-3">
-            <div className="h-11 w-20 rounded-xl bg-white/15" />
-            <div className="h-11 w-28 rounded-xl bg-white/15" />
-            <div className="h-11 w-20 rounded-xl bg-white/15" />
+      <div
+        aria-hidden="true"
+        className="border-b border-line px-4 pb-6 pt-20 sm:px-8 lg:py-6"
+      >
+        <div className="wide space-y-4 xl:flex xl:items-center xl:gap-10 xl:space-y-0">
+          <div className="space-y-3">
+            <Bone className="h-9 w-64 max-w-full" />
+            <Bone className="h-4 w-80 max-w-full" />
+          </div>
+          <div className="flex gap-8">
+            <Bone className="h-11 w-20" />
+            <Bone className="h-11 w-28" />
+            <Bone className="h-11 w-20" />
           </div>
         </div>
       </div>
 
-      <div aria-hidden="true" className="sheet">
-        <div className="mx-auto max-w-5xl px-4 pt-6 sm:px-8 md:pt-8">
+      <div aria-hidden="true" className="px-4 pt-6 sm:px-8">
+        <div className="wide">
           <Bone className="mb-6 h-12 w-full max-w-md rounded-full" />
           <div className="list">
             {[0, 1, 2, 3, 4].map((i) => (

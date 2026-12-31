@@ -49,8 +49,8 @@ type Props = {
 };
 
 /**
- * El marco azul que rodea toda la app. En el celular el menú es una barra al
- * alcance del pulgar; en la computadora, una columna a la izquierda.
+ * El menú de los paneles. En el celular es una barra al alcance del pulgar; en
+ * la computadora, una columna a la izquierda.
  */
 export function AppShell({ user, home, nav, children }: Props) {
   const pathname = usePathname();
@@ -72,24 +72,25 @@ export function AppShell({ user, home, nav, children }: Props) {
         <span className="block font-display text-[17px] font-bold tracking-tight">
           {APP_NAME}
         </span>
-        <span className="on-frame block truncate text-xs md:text-[11px]">{CHURCH_NAME}</span>
+        <span className="block truncate text-xs text-muted lg:text-[11px]">{CHURCH_NAME}</span>
       </span>
     </Link>
   );
 
   return (
-    <div className="frame flex min-h-dvh flex-col md:pl-64 print:p-0">
+    <div className="flex min-h-dvh flex-col lg:pl-64 print:p-0">
       {/* print:hidden -> al imprimir la hoja de QR no sale la navegación. */}
-      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-8 md:hidden print:hidden">
+      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-8 lg:hidden print:hidden">
         {brand}
         <div className="flex shrink-0 items-center gap-2">
-          {/* Solo aparece si el dispositivo puede instalarla y aún no lo está. */}
-          <InstallButton compact />
+          {/* Solo aparece si el dispositivo puede instalarla y aún no lo está. En
+              la computadora no va: ahí la ofrece el propio navegador. */}
+          <InstallButton />
           <ThemeButton />
         </div>
       </div>
 
-      <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 flex-col gap-8 overflow-y-auto px-4 pb-5 pt-8 md:flex print:hidden">
+      <aside className="fixed inset-y-0 left-0 z-10 hidden w-64 flex-col gap-8 overflow-y-auto border-r border-line bg-side px-4 pb-4 pt-7 lg:flex print:hidden">
         <div className="px-2">{brand}</div>
 
         <nav className="flex flex-col gap-1" aria-label="Secciones">
@@ -102,7 +103,9 @@ export function AppShell({ user, home, nav, children }: Props) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-2xl px-3.5 text-[15px] font-semibold transition ${
-                  active ? "bg-white/18 text-white" : "on-frame hover:bg-white/10"
+                  active
+                    ? "bg-accent/15 text-brand"
+                    : "text-muted hover:bg-surface-2 hover:text-fg"
                 }`}
               >
                 <Icon className="h-5 w-5" aria-hidden="true" />
@@ -112,30 +115,29 @@ export function AppShell({ user, home, nav, children }: Props) {
           })}
         </nav>
 
-        <div className="mt-auto space-y-3">
-          <InstallButton />
+        <div className="mt-auto space-y-1 border-t border-line pt-4">
           <Link
             href="/perfil"
             aria-current={pathname === "/perfil" ? "page" : undefined}
             className={`flex items-center gap-3 rounded-2xl p-2 transition ${
-              pathname === "/perfil" ? "bg-white/18" : "hover:bg-white/10"
+              pathname === "/perfil" ? "bg-accent/15" : "hover:bg-surface-2"
             }`}
           >
-            <Avatar name={user.name} tone="frame" />
+            <Avatar name={user.name} tone="brand" />
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-semibold">{user.name}</span>
-              <span className="on-frame block text-xs">{user.role} · Mi perfil</span>
+              <span className="block text-xs text-muted">{user.role} · Mi perfil</span>
             </span>
           </Link>
-          <div className="flex gap-2">
-            <form action={signOutAction} className="flex-1">
-              <button type="submit" className="btn-glass btn-sm w-full">
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Cerrar sesión
-              </button>
-            </form>
-            <ThemeButton />
-          </div>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3.5 text-[15px] font-semibold text-muted transition hover:bg-surface-2 hover:text-fg"
+            >
+              <LogOut className="h-5 w-5" aria-hidden="true" />
+              Cerrar sesión
+            </button>
+          </form>
         </div>
       </aside>
 
@@ -144,7 +146,7 @@ export function AppShell({ user, home, nav, children }: Props) {
 
       <nav
         aria-label="Secciones"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-between gap-0.5 rounded-[1.75rem] border border-line bg-surface/90 p-1.5 text-fg shadow-[0_12px_40px_-12px_#0a0e1a66] backdrop-blur-lg md:hidden print:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-between gap-0.5 rounded-[1.75rem] border border-line bg-surface/90 p-1.5 text-fg shadow-[0_12px_40px_-12px_#0a0e1a66] backdrop-blur-lg lg:hidden print:hidden"
       >
         {[...nav, { href: "/perfil", label: "Perfil", icon: null }].map((item) => {
           const Icon = item.icon ? NAV_ICONS[item.icon] : UserRound;

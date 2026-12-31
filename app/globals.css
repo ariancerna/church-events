@@ -15,7 +15,7 @@
    compruébalo: --accent, por ejemplo, no llega como texto sobre fondo claro. */
 :root {
   color-scheme: light;
-  --bg: #f6f8fb;
+  --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #eef1f6;
   --line: #e0e5ee;
@@ -25,22 +25,21 @@
   --field-line: #7e89a2;
   --fg: #141a29;
   --muted: #48526b;
-  /* Enlaces, iconos y texto destacado. */
+  /* Enlaces, cifras, barras de avance y texto destacado. */
   --brand: #2a6199;
   --brand-hover: #254f7c;
-  /* Barras, tintes, gráficos y foco. Nunca texto. */
+  /* Tintes suaves y foco. Ni texto ni bloques enteros: junto al azul de los
+     botones se verían dos azules chocando. */
   --accent: #4a90e2;
   /* Estados: pagado o correcto, parcial o aviso, sin pagar o error. */
   --ok: #047857;
   --warn: #a84a08;
   --bad: #b91c1c;
-  --shadow-card: 0 1px 2px #0a0e1a0d, 0 10px 30px -14px #0a0e1a24;
-  /* El marco azul que rodea toda la app: portadas, menú y barra del celular.
-     El primer tono es el mismo que `themeColor`, para que la barra del
-     navegador y la portada se vean de una pieza. */
-  --frame-1: #2a6199;
-  --frame-2: #254f7c;
-  --frame-3: #172b44;
+  /* El menú de la computadora, apenas distinto del fondo. */
+  --side: #f6f8fb;
+  /* El fondo de las pantallas sin menú: entrar, las públicas y la de proyectar.
+     En los paneles no hay fondos azules: el azul queda para botones y cifras. */
+  --frame: #2a6199;
 }
 
 .dark {
@@ -59,10 +58,8 @@
   --ok: #6ee7b7;
   --warn: #fcd34d;
   --bad: #fca5a5;
-  --shadow-card: none;
-  --frame-1: #1c3a5c;
-  --frame-2: #172b44;
-  --frame-3: #0e1626;
+  --side: #101523;
+  --frame: #172b44;
 }
 
 @theme inline {
@@ -82,7 +79,7 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --color-frame: var(--frame-1);
+  --color-side: var(--side);
   --radius-2xl: 1.25rem;
   --radius-3xl: 1.75rem;
   /* Las dos fuentes las carga app/layout.tsx con next/font. */
@@ -141,7 +138,6 @@
 @layer components {
   .card {
     @apply rounded-2xl border border-line bg-surface;
-    box-shadow: var(--shadow-card);
   }
 
   .label {
@@ -169,14 +165,9 @@
            disabled:pointer-events-none disabled:opacity-55;
   }
 
-  /* Azul con letra blanca en las dos tonalidades, como en la web. Allí el
-     degradado empieza un tono más claro, donde el blanco no llega a AA. */
+  /* Azul con letra blanca en las dos tonalidades. */
   .btn-primary {
-    background: linear-gradient(#357abd, #2a6199);
-    @apply text-white;
-  }
-  .btn-primary:hover {
-    background: linear-gradient(#2a6199, #254f7c);
+    @apply bg-primary text-white hover:bg-[#254f7c];
   }
 
   .btn-secondary {
@@ -192,14 +183,14 @@
     @apply bg-[#b91c1c] text-white hover:bg-[#991b1b];
   }
 
-  /* Los dos botones que van sobre el marco azul: el blanco es la acción
+  /* Los dos botones que van sobre el fondo azul: el blanco es la acción
      principal de la pantalla y el de vidrio, las demás. */
   .btn-hero {
     @apply bg-white text-[#141a29] hover:bg-[#dfeafa];
   }
 
   .btn-glass {
-    @apply border border-white/25 bg-white/10 text-white hover:bg-white/20;
+    @apply border border-white/25 bg-white/10 text-white hover:bg-white/15;
   }
 
   /* Va después a propósito: así gana sobre el tamaño base al combinar
@@ -219,67 +210,30 @@
            ring-1 ring-inset;
   }
 
-  /* --- El marco y la hoja ---------------------------------------------------
-     Toda pantalla es lo mismo: una portada sobre el marco azul y, encima, una
-     hoja clara (u oscura) de esquinas redondas con el contenido. */
+  /* --- Los fondos ----------------------------------------------------------
+     Las pantallas sin menú son una portada azul, de un solo color, y una hoja
+     de esquinas redondas con el contenido. */
   .frame {
-    position: relative;
-    isolation: isolate;
-    overflow: clip;
-    background: linear-gradient(
-        180deg,
-        var(--frame-1) 0,
-        var(--frame-2) 13rem,
-        var(--frame-3) 36rem
-      )
-      var(--frame-3);
-    color: #fff;
-  }
-
-  /* Ondas en el agua, por "Fuente de Vida". Salen siempre de algo: de la corona
-     al entrar, del anillo de cada evento, del QR en la pantalla grande. Van
-     dentro de un elemento `relative` y se centran en él.
-
-     Son adorno: van muy tenues y no cambian el contraste de lo de encima. Lo que
-     sobra lo recorta el `overflow: clip` de `.frame`, que a diferencia de
-     `hidden` no rompe la barra de pestañas pegada arriba. */
-  .ripples {
-    pointer-events: none;
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    z-index: -1;
-    width: 84rem;
-    height: 84rem;
-    transform: translate(-50%, -50%);
-    background: radial-gradient(
-      circle,
-      transparent 6.5rem,
-      #ffffff2b calc(6.5rem + 1px) calc(6.5rem + 2px),
-      transparent calc(6.5rem + 3px) 10.5rem,
-      #ffffff22 calc(10.5rem + 1px) calc(10.5rem + 2px),
-      transparent calc(10.5rem + 3px) 15.5rem,
-      #ffffff1a calc(15.5rem + 1px) calc(15.5rem + 2px),
-      transparent calc(15.5rem + 3px) 21.5rem,
-      #ffffff13 calc(21.5rem + 1px) calc(21.5rem + 2px),
-      transparent calc(21.5rem + 3px) 28.5rem,
-      #ffffff0d calc(28.5rem + 1px) calc(28.5rem + 2px),
-      transparent calc(28.5rem + 3px) 36.5rem,
-      #ffffff08 calc(36.5rem + 1px) calc(36.5rem + 2px),
-      transparent calc(36.5rem + 3px)
-    );
+    @apply relative text-white;
+    background: var(--frame);
   }
 
   .sheet {
     @apply relative flex-1 rounded-t-3xl bg-bg text-fg;
   }
 
+  /* El ancho de los paneles. Casi todo el que haya: solo se frena en monitores
+     enormes, donde una fila sería demasiado larga para leerla. */
+  .wide {
+    @apply mx-auto w-full max-w-[140rem];
+  }
+
   .hero-title {
-    @apply text-balance text-[2.125rem] font-extrabold leading-[1.04] sm:text-5xl;
+    @apply text-balance text-[2.125rem] font-extrabold leading-[1.04] sm:text-4xl;
     letter-spacing: -0.035em;
   }
 
-  /* Texto secundario sobre el marco. */
+  /* Texto secundario sobre el fondo azul. */
   .on-frame {
     color: #dfeafa;
   }
@@ -291,7 +245,33 @@
   /* Una sola tarjeta con filas dentro, en vez de una tarjeta por fila. */
   .list {
     @apply divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface;
-    box-shadow: var(--shadow-card);
+  }
+
+  /* La misma, en dos columnas cuando hay sitio: en un monitor ancho una sola
+     dejaría el nombre en una punta y su monto en la otra. */
+  @media (min-width: 96rem) {
+    .list-2 {
+      @apply grid grid-cols-2 divide-y-0;
+    }
+    /* El hueco que queda cuando son impares lleva las mismas líneas. */
+    .list-2::after {
+      content: "";
+    }
+    .list-2 > *,
+    .list-2::after {
+      box-shadow:
+        0 -1px 0 var(--line),
+        -1px 0 0 var(--line);
+    }
+    .list-2 > :only-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Tarjetas: tantas por fila como quepan sin apretarse. */
+  .card-grid {
+    @apply grid gap-4;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
   }
 
   /* Etiqueta que filtra o cambia de vista. */
@@ -311,20 +291,8 @@
     display: none;
   }
 
-  /* El anillo se dibuja al aparecer, y después sigue al número. */
-  .ring-value {
-    transition: stroke-dasharray 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-    animation: ring-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
   .sheet-in {
     animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-}
-
-@keyframes ring-in {
-  from {
-    stroke-dasharray: 0 100;
   }
 }
 
@@ -344,23 +312,9 @@
   }
 }
 
-/* La hoja de códigos QR se imprime en blanco, sin marco ni menú. */
+/* La hoja de códigos QR se imprime en blanco también desde el modo oscuro. */
 @media print {
-  .frame,
-  .sheet {
+  body {
     background: #fff;
   }
-  .ripples {
-    display: none;
-  }
-}
-
-/* Oculta las flechitas de los input[type=number]: en móvil estorban. */
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-input[type="number"] {
-  -moz-appearance: textfield;
 }

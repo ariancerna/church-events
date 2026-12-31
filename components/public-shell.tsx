@@ -25,10 +25,7 @@ export function PublicShell({
     <div className="frame flex min-h-dvh flex-col">
       <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="relative shrink-0">
-            <span className="ripples" aria-hidden="true" />
-            <CrownMark className="h-9" priority />
-          </span>
+          <CrownMark className="h-9 shrink-0" priority />
           <span className="min-w-0 leading-tight">
             <span className="block truncate font-display text-[17px] font-bold tracking-tight">
               {CHURCH_NAME}
@@ -36,7 +33,7 @@ export function PublicShell({
             <span className="on-frame block truncate text-xs">{CHURCH_TAGLINE}</span>
           </span>
         </div>
-        <ThemeButton />
+        <ThemeButton onFrame />
       </header>
 
       <main className="flex flex-1 flex-col">

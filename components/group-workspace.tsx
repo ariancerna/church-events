@@ -7,9 +7,8 @@ import { FileDown } from "lucide-react";
 import { CheckInPanel } from "@/components/checkin-panel";
 import { MembersManager } from "@/components/members-manager";
 import { Figures, Page } from "@/components/page";
-import { HeroRing } from "@/components/stats-ring";
 import { Tabs } from "@/components/tabs";
-import { formatCurrency } from "@/lib/format";
+import { collectedPercent, formatCurrency } from "@/lib/format";
 import { mergeMembers, sameStats, upsertMember } from "@/lib/members-state";
 import { computeStats } from "@/lib/stats";
 import type { MemberDTO, Stats } from "@/lib/types";
@@ -127,29 +126,30 @@ export function GroupWorkspace({
       back={back}
       title={title}
       meta={meta}
-      figure={<HeroRing stats={stats} />}
       figures={
-        <>
-          <Figures
-            items={[
-              { label: "recaudado", value: formatCurrency(stats.collected) },
-              ...(stats.pending != null
-                ? [{ label: "por recaudar", value: formatCurrency(stats.pending) }]
-                : []),
-              // Sin costo no hay cuánto falta; lo que importa es cuántos pagaron.
-              ...(stats.pending == null
-                ? [{ label: "pagaron", value: `${stats.paid} de ${stats.totalMembers}` }]
-                : []),
-              { label: "llegaron", value: `${stats.checkedIn} de ${stats.totalMembers}` },
-            ]}
-          />
-          {mission}
-        </>
+        <Figures
+          items={[
+            {
+              label: "recaudado",
+              value: formatCurrency(stats.collected),
+              detail: collectedPercent(stats),
+            },
+            ...(stats.pending != null
+              ? [{ label: "por recaudar", value: formatCurrency(stats.pending) }]
+              : []),
+            // Sin costo no hay cuánto falta; lo que importa es cuántos pagaron.
+            ...(stats.pending == null
+              ? [{ label: "pagaron", value: `${stats.paid} de ${stats.totalMembers}` }]
+              : []),
+            { label: "llegaron", value: `${stats.checkedIn} de ${stats.totalMembers}` },
+          ]}
+        />
       }
+      note={mission}
       tools={
         <a
           href={`/api/export/grupo/${groupId}`}
-          className="btn-glass btn-sm shrink-0"
+          className="btn-secondary btn-sm shrink-0"
           title="Descargar el grupo en Excel"
           download
         >

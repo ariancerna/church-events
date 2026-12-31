@@ -49,7 +49,7 @@ export function PhotoGrid({
 
   return (
     <>
-      <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl sm:grid-cols-4 md:grid-cols-5">
+      <ul className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-2xl sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-8">
         {photos.map((photo) => (
           <li
             key={photo.id}

@@ -378,7 +378,7 @@ export function MembersManager({
           }
         />
       ) : (
-        <ul className="list">
+        <ul className="list list-2">
           {visible.map((member) => {
             const keys = [paymentKey(member.id), detailsKey(member.id)];
             const open = !!expanded[member.id];

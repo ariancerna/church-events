@@ -20,7 +20,7 @@ const COLORS = {
   paid: "#10b981",
   partial: "#f59e0b",
   unpaid: "#ef4444",
-  money: "var(--accent)",
+  money: "var(--brand)",
 };
 
 const AXIS = { fill: "var(--muted)", fontSize: 12 };

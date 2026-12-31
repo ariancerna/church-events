@@ -103,8 +103,34 @@ const SEGMENTS = [
   { key: "unpaid", label: "Sin pagar", bar: "bg-red-500/70", text: "text-bad" },
 ] as const;
 
+/** Cuánto se ha juntado. Si el evento no tiene costo, cuántos ya pagaron. */
+export function ProgressBar({
+  stats,
+  className = "h-1.5",
+}: {
+  stats: Stats;
+  className?: string;
+}) {
+  const { collected, expected, paid, totalMembers } = stats;
+  const value = expected ? percent(collected, expected) : percent(paid, totalMembers);
+  return (
+    <div
+      role="img"
+      aria-label={
+        expected ? `${value}% recaudado` : `Pagaron ${paid} de ${totalMembers}`
+      }
+      className={`w-full overflow-hidden rounded-full bg-line ${className}`}
+    >
+      <div
+        className="h-full rounded-full bg-brand transition-[width]"
+        style={{ width: `${Math.min(value, 100)}%` }}
+      />
+    </div>
+  );
+}
+
 /** Barra de 3 tramos: pagado / parcial / sin pagar. */
-export function PaymentBar({
+function PaymentBar({
   stats,
   className = "h-2",
 }: {
@@ -143,17 +169,17 @@ export function StatsPanel({ stats }: { stats: Stats }) {
   const { totalMembers, collected, expected, pending, checkedIn } = stats;
 
   return (
-    <div className="card divide-y divide-line">
+    <div className="card divide-y divide-line 2xl:grid 2xl:grid-cols-[1fr_1fr_auto] 2xl:divide-x 2xl:divide-y-0">
       <section className="p-5 sm:p-7">
         <h3 className="text-sm font-semibold text-muted">Recaudado</h3>
-        <p className="mt-1 font-display text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl">
+        <p className="mt-1 font-display text-5xl font-extrabold tracking-[-0.04em] sm:text-6xl 2xl:text-[3.25rem]">
           {formatCurrency(collected)}
         </p>
         {expected != null ? (
           <>
             <div className="mt-5 h-3 w-full overflow-hidden rounded-full bg-line">
               <div
-                className="h-full rounded-full bg-accent transition-[width]"
+                className="h-full rounded-full bg-brand transition-[width]"
                 style={{ width: `${Math.min(percent(collected, expected), 100)}%` }}
               />
             </div>
@@ -194,9 +220,9 @@ export function StatsPanel({ stats }: { stats: Stats }) {
       </section>
 
       {totalMembers > 0 ? (
-        <section className="flex items-center gap-4 p-5 sm:p-7">
+        <section className="flex items-center gap-4 p-5 sm:p-7 2xl:w-72 2xl:flex-wrap 2xl:content-start 2xl:justify-between">
           <h3 className="text-sm font-semibold text-muted">Llegaron</h3>
-          <div className="h-3 flex-1 overflow-hidden rounded-full bg-line">
+          <div className="h-3 flex-1 overflow-hidden rounded-full bg-line 2xl:order-last 2xl:basis-full">
             <div
               className="h-full rounded-full bg-emerald-500 transition-[width]"
               style={{ width: `${percent(checkedIn, totalMembers)}%` }}
