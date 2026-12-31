@@ -1,0 +1,76 @@
+# Respaldo cifrado de la base cada dos días. Cómo prepararlo y cómo restaurar:
+# sección "Backups" del README.
+#
+# GitHub apaga las tareas programadas de un repositorio público si pasan 60 días
+# sin commits. Avisa por correo, y se vuelve a encender en la pestaña Actions.
+name: Respaldo de la base
+
+on:
+  schedule:
+    # 3:17 de la madrugada en Perú. No a la hora en punto, que es cuando GitHub va
+    # más cargado y puede saltarse tareas.
+    - cron: "17 8 */2 * *"
+  # El botón "Run workflow" de la pestaña Actions.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # Va como secreto: lleva la contraseña de la base.
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      # Va como variable: la clave pública no es secreta. La privada nunca se sube.
+      BACKUP_PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
+      PGSSLMODE: require
+      # El age de Ubuntu es antiguo y no entiende las claves que genera el actual.
+      AGE_VERSION: v1.4.0
+      AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pg_dump se niega a copiar un servidor más nuevo que él. Se instala el de la
+      # misma versión que la base, así que si Supabase la actualiza, esto la sigue.
+      - name: Instalar age y el cliente de PostgreSQL
+        run: |
+          set -euo pipefail
+          if [ -z "$BACKUP_DATABASE_URL" ]; then
+            echo "::error title=No hay respaldo::Falta el secreto BACKUP_DATABASE_URL en GitHub."
+            exit 1
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common postgresql-client > /dev/null
+          version="$(psql "$BACKUP_DATABASE_URL" -XAtc 'SHOW server_version_num' 2> /dev/null)" || {
+            echo "::error title=No hay respaldo::No se pudo conectar con la base. ¿Está pausado el proyecto en Supabase? Si no, revisa BACKUP_DATABASE_URL."
+            exit 1
+          }
+          major="$((version / 10000))"
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$major" > /dev/null
+          echo "/usr/lib/postgresql/$major/bin" >> "$GITHUB_PATH"
+
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/age.tar.gz" \
+            "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
+          echo "$AGE_SHA256  $RUNNER_TEMP/age.tar.gz" | sha256sum --check --quiet
+          sudo tar -xzf "$RUNNER_TEMP/age.tar.gz" -C /usr/local/bin --strip-components=1 age/age
+
+      - name: Copiar, comprobar y cifrar
+        run: bash scripts/backup.sh salida
+
+      - name: Guardar el archivo cifrado
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: respaldo-cifrado
+          path: salida/*.dump.age
+          if-no-files-found: error
+          retention-days: 30
+          # Un archivo cifrado no se puede comprimir más.
+          compression-level: 0
