@@ -10,11 +10,8 @@ import { newToken } from "@/lib/tokens";
  *
  *   - Sin credenciales S3  -> "local": los archivos van a UPLOADS_DIR, en el
  *     disco. Funciona sin abrir ninguna cuenta; pensado para desarrollo.
- *   - Con credenciales S3  -> "s3": Cloudflare R2, Backblaze B2 o cualquier
- *     servicio compatible con S3. No ocupa disco del servidor.
- *
- * Para migrar de uno a otro basta con rellenar el .env: cada foto recuerda en
- * qué proveedor quedó guardada, así que las viejas se siguen sirviendo bien.
+ *   - Con credenciales S3  -> "s3": un bucket privado de Supabase Storage, o de
+ *     cualquier servicio compatible con S3. Es lo que usa producción.
  */
 
 const S3_BUCKET = process.env.S3_BUCKET;
@@ -31,6 +28,14 @@ export const UPLOADS_DIR =
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads");
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024; // 10 MB
+
+/**
+ * Cuánto vale el enlace firmado de una foto. Tiene que ser bastante más que
+ * PHOTO_LINK_CACHE_SECONDS, porque el enlace se reutiliza ese tiempo.
+ */
+const LINK_SECONDS = 2 * 60 * 60;
+/** Cuánto se puede reutilizar una redirección a la foto antes de pedir otra. */
+export const PHOTO_LINK_CACHE_SECONDS = 30 * 60;
 
 /**
  * Ancho de la miniatura que se sirve en la cuadrícula de la galería. 480px
@@ -212,7 +217,7 @@ export async function readPhoto(
     const url = await getSignedUrl(
       client,
       new GetObjectCommand({ Bucket: S3_BUCKET, Key: storageKey }),
-      { expiresIn: 60 * 60 }, // 1 hora
+      { expiresIn: LINK_SECONDS },
     );
     return { kind: "redirect", url };
   }
@@ -246,6 +251,102 @@ export async function deletePhoto(
   }
 }
 
+// --- Subida directa ---------------------------------------------------------
+
+/**
+ * Vercel no deja pasar más de 4,5 MB por petición. Las fotos llegan reducidas
+ * desde el navegador (ver lib/photo-upload.ts), pero hay archivos que muchos no
+ * saben abrir, como el HEIC. Esos van directo del celular al bucket:
+ *
+ *   1. El servidor firma un permiso para subir UN archivo a `pendientes/`.
+ *   2. El celular lo sube ahí. Nada de esa carpeta se enseña a nadie.
+ *   3. El servidor lo descarga, lo revisa como a cualquier otra foto, lo guarda
+ *      en su sitio y borra el pendiente.
+ */
+const PENDING_PREFIX = "pendientes/";
+/** Tiempo para subir el archivo, contando con la señal de un campamento. */
+const UPLOAD_LINK_SECONDS = 15 * 60;
+/** Lo que se subió y nunca se confirmó se borra pasado un día. */
+const PENDING_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** El permiso para subir un archivo grande, o null si se guarda en disco. */
+export async function createDirectUpload(
+  groupId: string,
+): Promise<{ url: string; key: string } | null> {
+  if (!usingS3) return null;
+  await forgetPendingUploads();
+
+  const { PutObjectCommand } = await import("@aws-sdk/client-s3");
+  const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
+  const key = `${PENDING_PREFIX}${groupId}/${newToken(16)}`;
+  const url = await getSignedUrl(
+    await getS3Client(),
+    new PutObjectCommand({ Bucket: S3_BUCKET, Key: key }),
+    { expiresIn: UPLOAD_LINK_SECONDS },
+  );
+  return { url, key };
+}
+
+/** La clave la manda el navegador: solo vale si es un pendiente de ese grupo. */
+export function isPendingKey(groupId: string, key: string): boolean {
+  const prefix = `${PENDING_PREFIX}${groupId}/`;
+  return key.startsWith(prefix) && /^[\w-]{22}$/.test(key.slice(prefix.length));
+}
+
+/** Revisa y guarda un archivo de subida directa. El pendiente se borra siempre. */
+export async function savePendingPhoto(
+  groupId: string,
+  key: string,
+): Promise<SavedPhoto> {
+  if (!usingS3 || !isPendingKey(groupId, key)) {
+    throw new HttpError(400, "La subida no es válida. Inténtalo otra vez.");
+  }
+
+  const { GetObjectCommand, HeadObjectCommand } = await import("@aws-sdk/client-s3");
+  const client = await getS3Client();
+  const target = { Bucket: S3_BUCKET, Key: key };
+
+  let size: number;
+  try {
+    size = (await client.send(new HeadObjectCommand(target))).ContentLength ?? 0;
+  } catch {
+    throw new HttpError(404, "La foto no terminó de subir. Inténtalo otra vez.");
+  }
+
+  try {
+    // Antes de descargarla: el permiso firmado no limita cuánto pesa.
+    if (size > MAX_PHOTO_BYTES) {
+      throw new HttpError(413, "La imagen pesa más de 10 MB.");
+    }
+    const { Body } = await client.send(new GetObjectCommand(target));
+    return await savePhoto(groupId, Buffer.from(await Body!.transformToByteArray()));
+  } finally {
+    await deletePhoto("s3", key);
+  }
+}
+
+/**
+ * Se hace al pedir una subida nueva, que es cuando esta carpeta crece, y no con
+ * una tarea programada. Si falla no importa: ya se borrarán a la siguiente.
+ */
+async function forgetPendingUploads() {
+  try {
+    const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
+    const client = await getS3Client();
+    const { Contents = [] } = await client.send(
+      new ListObjectsV2Command({ Bucket: S3_BUCKET, Prefix: PENDING_PREFIX, MaxKeys: 100 }),
+    );
+    const cutoff = Date.now() - PENDING_MAX_AGE_MS;
+    for (const { Key, LastModified } of Contents) {
+      if (Key && LastModified && LastModified.getTime() < cutoff) {
+        await deletePhoto("s3", Key);
+      }
+    }
+  } catch (error) {
+    console.warn("[storage] no se pudieron limpiar las subidas pendientes:", error);
+  }
+}
+
 // --- Internos ---------------------------------------------------------------
 
 /** Escribe un archivo en el destino configurado (disco o bucket). */
@@ -259,6 +360,9 @@ async function putObject(key: string, body: Buffer, contentType: string) {
         Key: key,
         Body: body,
         ContentType: contentType,
+        // El archivo nunca cambia, así que el celular puede guardárselo. "private"
+        // para que no lo guarden copias intermedias: al borrar la foto, se borra.
+        CacheControl: "private, max-age=31536000, immutable",
       }),
     );
     return;
@@ -278,6 +382,12 @@ async function getS3Client() {
       return new S3Client({
         region: S3_REGION,
         endpoint: S3_ENDPOINT,
+        // Supabase espera el bucket en la ruta y no como subdominio.
+        forcePathStyle: true,
+        // El SDK añade por su cuenta sumas de comprobación que solo entiende
+        // Amazon. Así las manda únicamente cuando la operación las exige.
+        requestChecksumCalculation: "WHEN_REQUIRED",
+        responseChecksumValidation: "WHEN_REQUIRED",
         credentials: {
           accessKeyId: S3_ACCESS_KEY_ID!,
           secretAccessKey: S3_SECRET_ACCESS_KEY!,

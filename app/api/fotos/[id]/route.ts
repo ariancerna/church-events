@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { HttpError, handleApi, requireGroupAccess } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import {
+  PHOTO_LINK_CACHE_SECONDS,
   THUMB_CONTENT_TYPE,
   canThumbnail,
   deletePhoto,
@@ -71,7 +72,15 @@ export async function GET(request: Request, { params }: Params) {
   try {
     const result = await readPhoto(photo.provider, key);
     if (result.kind === "redirect") {
-      return NextResponse.redirect(result.url, 307);
+      return NextResponse.redirect(result.url, {
+        status: 307,
+        // La galería pide decenas de miniaturas a la vez. Guardar la redirección
+        // un rato evita firmar la misma foto para cada visita. Se guarda el
+        // enlace, no la foto: al borrarla, el enlace deja de funcionar.
+        headers: {
+          "Cache-Control": `public, max-age=${PHOTO_LINK_CACHE_SECONDS}, s-maxage=${PHOTO_LINK_CACHE_SECONDS}`,
+        },
+      });
     }
     return new NextResponse(new Uint8Array(result.buffer), {
       headers: {

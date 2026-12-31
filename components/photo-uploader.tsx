@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, ImagePlus, TriangleAlert } from "lucide-react";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+import { uploadPhoto } from "@/lib/photo-upload";
 
 type Status = { type: "idle" | "ok" | "error"; message?: string };
 
@@ -21,15 +21,6 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
     if (!files || files.length === 0) return;
 
     const list = Array.from(files);
-    const tooBig = list.find((f) => f.size > MAX_BYTES);
-    if (tooBig) {
-      setStatus({
-        type: "error",
-        message: `"${tooBig.name}" pesa más de 10 MB. Elige una imagen más liviana.`,
-      });
-      return;
-    }
-
     setUploading(true);
     setStatus({ type: "idle" });
     setProgress({ done: 0, total: list.length });
@@ -38,17 +29,8 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
     let lastError: string | null = null;
 
     for (const file of list) {
-      const body = new FormData();
-      body.append("file", file);
-      if (uploaderName.trim()) body.append("uploaderName", uploaderName.trim());
-
       try {
-        const response = await fetch(`/api/galeria/${uploadCode}`, {
-          method: "POST",
-          body,
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error ?? "No se pudo subir.");
+        await uploadPhoto(uploadCode, file, uploaderName.trim());
         ok++;
       } catch (e) {
         lastError = e instanceof Error ? e.message : "No se pudo subir la foto.";
@@ -59,15 +41,19 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
 
-    if (ok > 0) {
+    if (ok > 0) router.refresh();
+    if (!lastError) {
       setStatus({
         type: "ok",
         message:
           ok === 1 ? "¡Foto subida! Gracias." : `¡${ok} fotos subidas! Gracias.`,
       });
-      router.refresh();
     } else {
-      setStatus({ type: "error", message: lastError ?? "No se pudo subir." });
+      setStatus({
+        type: "error",
+        message:
+          ok === 0 ? lastError : `Se subieron ${ok} de ${list.length}. ${lastError}`,
+      });
     }
   }
 
@@ -110,7 +96,7 @@ export function PhotoUploader({ uploadCode }: { uploadCode: string }) {
       </button>
 
       <p className="mt-2 text-center text-xs text-muted">
-        JPG, PNG, WEBP o HEIC · máximo 10 MB por foto · puedes elegir varias
+        JPG, PNG, WEBP o HEIC · puedes elegir varias
       </p>
 
       {status.message ? (
