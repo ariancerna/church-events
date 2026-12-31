@@ -94,12 +94,12 @@ export async function requestPasswordResetAction(
 
   try {
     const ip = clientIp(await headers());
-    enforceRateLimit(`reset-request:${ip}:${identifier}`, {
+    await enforceRateLimit(`reset-request:${ip}:${identifier}`, {
       limit: 3,
       windowMs: 60 * 60_000,
       message: "Ya enviaste tu solicitud. El administrador la verá en un momento.",
     });
-    enforceRateLimit(`reset-request:${ip}`, {
+    await enforceRateLimit(`reset-request:${ip}`, {
       limit: 10,
       windowMs: 60 * 60_000,
       message: "Demasiadas solicitudes desde esta conexión. Intenta más tarde.",

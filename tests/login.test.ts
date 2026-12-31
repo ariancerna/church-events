@@ -10,16 +10,26 @@ import { NextRequest } from "next/server";
  * ruta, que es la que quedaba abierta: si alguien vuelve a sacar el límite de
  * `authorize`, fallan.
  *
- * Solo se simula Prisma. "Llegó a consultar la base" equivale a "se dejó pasar
- * el intento", porque el límite se aplica justo antes.
+ * Solo se simula Prisma. "Llegó a buscar al usuario" equivale a "se dejó pasar
+ * el intento", porque el límite se aplica justo antes. La cuenta de verdad, en
+ * Postgres, se prueba en tests/db/rate-limit.test.ts.
  */
 
 vi.stubEnv("AUTH_SECRET", "secreto-solo-para-pruebas");
 vi.stubEnv("AUTH_TRUST_HOST", "true");
 
 const findUnique = vi.fn();
+/** Hace de tabla `RateLimit`: cuántas veces se ha usado cada clave. */
+const hits = new Map<string, number>();
 vi.mock("@/lib/prisma", () => ({
-  prisma: { user: { findUnique: (args: unknown) => findUnique(args) } },
+  prisma: {
+    user: { findUnique: (args: unknown) => findUnique(args) },
+    $queryRaw: async (_sql: TemplateStringsArray, key: string) => {
+      hits.set(key, (hits.get(key) ?? 0) + 1);
+      return [{ hits: hits.get(key) }];
+    },
+    $executeRaw: async () => 0,
+  },
 }));
 
 // Sin bcrypt real: 12 rondas por intento harían lenta la prueba.
@@ -83,7 +93,7 @@ beforeEach(() => {
 });
 
 describe("la ruta de Auth.js respeta el límite de intentos", () => {
-  it("corta al noveno intento contra la misma cuenta, antes de la base", async () => {
+  it("corta al noveno intento contra la misma cuenta, antes de buscarla", async () => {
     const ip = newIp();
     for (let i = 0; i < 8; i++) {
       expect((await attempt(ip, "admin")).code).toBe("credentials");

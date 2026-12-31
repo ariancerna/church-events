@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: Params) {
     // así que el tope tiene que dar para que un grupo entero suba sus fotos a la
     // vez sin toparse con un 429. Se queda alto pero acotado porque cada archivo
     // llega hasta 10 MB y el almacenamiento no es infinito.
-    enforceRateLimit(`foto:${clientIp(request.headers)}`, {
+    await enforceRateLimit(`foto:${clientIp(request.headers)}`, {
       limit: 120,
       windowMs: 5 * 60_000,
       message: "Se han subido muchas fotos seguidas. Espera unos minutos.",

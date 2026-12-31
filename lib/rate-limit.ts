@@ -1,50 +1,88 @@
+import { createHmac } from "crypto";
+
 import { HttpError } from "@/lib/http";
+import { prisma } from "@/lib/prisma";
 
 /**
- * Limitador de peticiones en memoria, pensado para las páginas públicas
- * (subir fotos y votar) y para el login, donde conviene frenar los intentos
- * antes de llegar a bcrypt.
+ * Tope de peticiones para el login y las páginas públicas (subir fotos, votar).
  *
- * Es suficiente para una app de una iglesia con un solo contenedor. Si algún
- * día se corre en varias réplicas, habría que moverlo a Redis para compartir
- * el contador entre ellas.
+ * La cuenta se lleva en Postgres (tabla `RateLimit`). En Vercel cada petición
+ * puede caer en una copia distinta de la app, así que una cuenta en memoria se
+ * repartiría entre todas y el tope real sería mucho más alto que el escrito.
+ *
+ * Sumar y leer es UNA sola instrucción. Leer primero y sumar después dejaría un
+ * hueco: varios intentos a la vez leerían todos el mismo número y pasarían
+ * todos. Así Postgres los pone en fila y cada uno recibe el suyo.
+ *
+ * La ventana empieza en el primer uso y no se alarga con los intentos
+ * rechazados: insistir no castiga más a quien solo se equivocó de contraseña.
  */
-const buckets = new Map<string, number[]>();
-
-export function enforceRateLimit(
+export async function enforceRateLimit(
   key: string,
   { limit, windowMs, message }: { limit: number; windowMs: number; message: string },
 ) {
-  const now = Date.now();
-  const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  const id = storedKey(key);
 
-  if (hits.length >= limit) {
-    throw new HttpError(429, message);
-  }
+  const [row] = await prisma.$queryRaw<{ hits: number }[]>`
+    INSERT INTO "RateLimit" AS actual ("key", "hits", "expiresAt")
+    VALUES (${id}, 1, now() + ${windowMs}::int * interval '1 millisecond')
+    ON CONFLICT ("key") DO UPDATE SET
+      "hits" = CASE
+        WHEN actual."expiresAt" <= now() THEN 1
+        ELSE LEAST(actual."hits", ${limit}::int) + 1
+      END,
+      "expiresAt" = CASE
+        WHEN actual."expiresAt" <= now() THEN EXCLUDED."expiresAt"
+        ELSE actual."expiresAt"
+      END
+    RETURNING "hits"`;
 
-  hits.push(now);
-  buckets.set(key, hits);
+  if (row.hits > limit) throw new HttpError(429, message);
 
-  // Limpieza ocasional para que el Map no crezca sin control.
-  if (buckets.size > 5000) {
-    for (const [k, times] of buckets) {
-      if (times.every((t) => now - t >= windowMs)) buckets.delete(k);
-    }
-  }
+  // Solo al abrir una cuenta nueva, que es cuando la tabla puede crecer.
+  if (row.hits === 1) await forgetExpired();
 }
 
 /**
- * IP del visitante, tal y como la ve el proxy que está delante de la app.
+ * Borra las cuentas vencidas, por tandas. `SKIP LOCKED` hace que dos limpiezas a
+ * la vez se repartan las filas en vez de esperarse una a la otra.
+ */
+async function forgetExpired() {
+  await prisma.$executeRaw`
+    DELETE FROM "RateLimit" WHERE "key" IN (
+      SELECT "key" FROM "RateLimit"
+      WHERE "expiresAt" <= now()
+      LIMIT 200
+      FOR UPDATE SKIP LOCKED
+    )`;
+}
+
+/**
+ * Lo que se guarda en vez de la clave: "login:" y un resumen irreversible del
+ * resto. La clave lleva la IP y lo que la persona escribió en el campo de
+ * usuario, que a veces es su contraseña por error, y nada de eso debe quedar en
+ * la base ni en los respaldos.
+ */
+function storedKey(key: string): string {
+  const scope = key.slice(0, key.indexOf(":") + 1);
+  const digest = createHmac("sha256", process.env.AUTH_SECRET ?? "")
+    .update(key)
+    .digest("base64url");
+  return scope + digest;
+}
+
+/**
+ * IP del visitante, tal y como la ve quien está delante de la app.
  *
- * El orden importa y es al revés de lo que parece intuitivo:
+ * En Vercel, `X-Real-IP` y `X-Forwarded-For` traen lo mismo y Vercel las
+ * SOBRESCRIBE siempre, así que quien llama no puede inventárselas. Ojo: si
+ * algún día se pone otro proxy delante (la nube naranja de Cloudflare), Vercel
+ * verá la IP de ese proxy y todos los visitantes compartirán el mismo tope.
  *
- *  - `X-Real-IP` la pone el proxy SOBRESCRIBIENDO lo que mande el cliente, así
- *    que no se puede falsear desde fuera.
- *  - `X-Forwarded-For` puede construirse AÑADIENDO al valor que traía la
- *    petición. Su primera entrada es, por tanto,
- *    texto que eligió quien llama: leerla permitiría inventarse una IP nueva en
- *    cada petición y saltarse el limitador entero. De ahí se toma la ÚLTIMA
- *    entrada, que es la que puso el proxy.
+ * Fuera de Vercel el orden importa. Muchos proxies AÑADEN su dato al
+ * `X-Forwarded-For` que traía la petición: la primera entrada es texto que
+ * eligió quien llama, y leerla permitiría estrenar cuenta en cada intento. Por
+ * eso se prefiere `X-Real-IP` y, si no está, la ÚLTIMA entrada de la otra.
  *
  * Recibe `Headers` y no `Request` para poder usarse también desde una Server
  * Action, donde no hay objeto Request a mano.

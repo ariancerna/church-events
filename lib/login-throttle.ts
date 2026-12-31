@@ -38,20 +38,20 @@ export class LoginThrottledError extends CredentialsSignin {
  *
  * El contador va por lo que la persona escribió, no por la cuenta a la que
  * corresponde: quien conozca el usuario Y el correo de alguien tiene dos cubos
- * en vez de uno. Se acepta porque saber cuál es el cubo real exigiría consultar
- * la base ANTES de limitar, que es justo el trabajo que esto evita; y de todos
- * modos el límite por IP sigue cortando el intento en seco.
+ * en vez de uno. Se acepta porque el límite por IP sigue cortando el intento en
+ * seco, y averiguar antes de quién es la cuenta haría que la respuesta tardara
+ * distinto según exista o no.
  */
-export function throttleLogin(headers: Headers, identifier: string) {
+export async function throttleLogin(headers: Headers, identifier: string) {
   const ip = clientIp(headers);
 
   try {
-    enforceRateLimit(`login:${ip}:${identifier}`, {
+    await enforceRateLimit(`login:${ip}:${identifier}`, {
       limit: 8,
       windowMs: 5 * 60_000,
       message: "Demasiados intentos con este usuario. Espera unos minutos.",
     });
-    enforceRateLimit(`login:${ip}`, {
+    await enforceRateLimit(`login:${ip}`, {
       limit: 40,
       windowMs: 5 * 60_000,
       message: "Demasiados intentos desde esta conexión. Espera unos minutos.",

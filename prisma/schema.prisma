@@ -339,3 +339,17 @@ model Photo {
 
   @@index([groupId])
 }
+
+/// Cuántas veces se ha usado algo que tiene tope (entrar, votar, subir fotos).
+///
+/// Está en la base y no en memoria porque en Vercel la app corre en varias
+/// copias a la vez, que nacen y mueren solas: cada una llevaría su propia
+/// cuenta. La escribe lib/rate-limit.ts, que también borra las filas vencidas.
+model RateLimit {
+  // La IP y el usuario no se guardan: solo un resumen que no se puede deshacer.
+  key       String   @id
+  hits      Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}

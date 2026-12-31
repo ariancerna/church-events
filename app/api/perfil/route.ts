@@ -46,7 +46,7 @@ export async function PATCH(request: Request) {
       // Un freno suave: la sesión ya es de esta persona, así que esto no
       // protege gran cosa, pero tampoco cuesta nada y evita usar la ruta para
       // probar contraseñas a destajo contra bcrypt.
-      enforceRateLimit(`perfil:${clientIp(await headers())}:${me.id}`, {
+      await enforceRateLimit(`perfil:${clientIp(await headers())}:${me.id}`, {
         limit: 10,
         windowMs: 5 * 60_000,
         message: "Demasiados intentos. Espera unos minutos.",

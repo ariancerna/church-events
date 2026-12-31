@@ -30,7 +30,7 @@ export async function POST(request: Request, { params }: Params) {
     // congregación justo en el momento en que la encuesta importa. Lo que evita
     // el voto repetido de verdad es el `voterToken` (@@unique en Vote); esto es
     // solo un freno para que un script no reviente la base.
-    enforceRateLimit(`voto:${clientIp(request.headers)}`, {
+    await enforceRateLimit(`voto:${clientIp(request.headers)}`, {
       limit: 300,
       windowMs: 60_000,
       message: "Demasiados intentos. Espera un minuto.",

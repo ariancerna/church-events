@@ -29,10 +29,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const identifier = parsed.data.identifier.trim().toLowerCase();
 
-        // Antes de tocar la base y bcrypt. Tiene que ir aquí y no en el
+        // Antes de buscar la cuenta y de bcrypt. Tiene que ir aquí y no en el
         // formulario: es el único punto por el que pasan los dos caminos de
         // entrada (ver lib/login-throttle.ts).
-        throttleLogin(request.headers, identifier);
+        await throttleLogin(request.headers, identifier);
 
         // Se entra con el usuario o con el correo, y el "@" decide dónde
         // buscar. No hay ambigüedad posible: los nombres de usuario tienen
