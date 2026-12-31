@@ -37,7 +37,7 @@
   --bad: #b91c1c;
   /* El menú de la computadora, apenas distinto del fondo. */
   --side: #f6f8fb;
-  /* El fondo de las pantallas sin menú: entrar, las públicas y la de proyectar.
+  /* La portada de las pantallas sin menú: entrar, las públicas y la de error.
      En los paneles no hay fondos azules: el azul queda para botones y cifras. */
   --frame: #2a6199;
 }

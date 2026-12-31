@@ -28,16 +28,23 @@ and gray scales, dark theme, pill buttons and fonts (Bricolage Grotesque for
 headings, Manrope for text). The colors live in
 [`app/globals.css`](app/globals.css): variables at the top, shared styles
 further down. Changing them restyles the whole app, light and dark. Four files
-can't read those variables and repeat the color by hand: `app/layout.tsx`,
+can't read those variables and repeat the color by hand: `lib/theme-color.ts`,
 `app/manifest.ts`, `public/offline.html` and `lib/export.ts`.
 
-Every screen has the same two parts: a **blue cover** (`--frame-*`) with the
-title and the figures that matter there, and a **sheet** on top with the
-content. [`components/page.tsx`](components/page.tsx) builds both, so a new
-screen only has to fill them in.
+Every screen behind the login has the same two parts: a **header** with the
+title, the figures that matter there and the light/dark button, and the content
+below it. [`components/page.tsx`](components/page.tsx) builds both, so a new
+screen only has to fill them in. On a computer the content uses the full width:
+`.list-2` splits a long list into two columns and `.card-grid` fits as many cards
+as there is room for.
 
 A few rules worth keeping:
 
+- **One blue.** Behind the login, menu, header and content are white or light
+  gray (near black in the dark theme), and blue is kept for buttons, figures and
+  progress bars. Only the screens without a menu — login, public pages and the
+  error page — have a blue cover (`--frame`). Never put two blue blocks side by
+  side.
 - **Gold is only for the crown.** It isn't a color of the interface.
 - Green, amber and red always mean *paid*, *partial* and *unpaid* (or success,
   warning and error).
@@ -196,11 +203,11 @@ Nothing to publish and no app store involved — it's the same website.
 
 | Device | How |
 |---|---|
-| **Android** (Samsung, Xiaomi…) | An **Install app** button appears at the top (in the side menu on a computer). Chrome and Samsung Internet also offer it from their menu |
+| **Android** (Samsung, Xiaomi…) | An **Install app** button appears at the top. Chrome and Samsung Internet also offer it from their menu |
 | **iPhone / iPad** | Safari has no automatic button, so the same button opens step-by-step instructions: **Share → Add to Home Screen → Add**. It must be Safari — a link opened inside WhatsApp won't do |
 
-The button hides itself once the app is installed, and on desktop browsers that
-don't offer installation.
+The button hides itself once the app is installed. It only shows on phones and
+tablets: on a computer, Chrome and Edge offer it in the address bar.
 
 **It only works over HTTPS.** Browsers refuse to install a PWA served over plain
 HTTP, so this comes alive once the app is deployed. Testing over a LAN IP, the
@@ -472,9 +479,9 @@ git history if they are ever needed.
 Everyone — admin, pastor and leader alike — has **Perfil** in the menu, leading
 to `/perfil`, where they can change their real name, username, email and
 password without going through the admin. The light/dark setting and signing out
-are there too. Changing the
-password asks for the current one; the role and the active flag are not on that
-form and cannot be set through it.
+are there too; the button at the top right of every screen also switches between
+light and dark. Changing the password asks for the current one; the role and the
+active flag are not on that form and cannot be set through it.
 
 ### If someone forgets their password
 
@@ -531,10 +538,9 @@ app/
   api/                      REST endpoints — every one validates permissions server-side
 components/
   views/                    Views shared between admin, pastor and leader
-  page.tsx                  Cover + sheet: the frame of every screen
+  page.tsx                  Header + content: the frame of every screen
   app-shell.tsx             Bottom bar (phone) and side menu (computer)
   tabs.tsx                  Tabs inside a screen, kept in the address
-  ring.tsx, stats-ring.tsx  Progress rings
   modal.tsx                 Dialogs and the sheet that rises from below
   group-workspace.tsx       Totals, check-in and members over one confirmed list
   members-manager.tsx       Members, payments and per-person progress
