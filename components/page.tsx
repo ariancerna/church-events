@@ -52,7 +52,7 @@ export function Page({
           ) : null}
 
           <div
-            className={`contents items-center gap-x-10 lg:grid xl:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)] ${
+            className={`contents items-center gap-x-10 lg:grid lg:grid-cols-1 xl:grid-cols-[minmax(0,max-content)_max-content_minmax(0,1fr)] ${
               back ? "lg:order-3 lg:col-span-2 lg:mt-3" : "lg:order-1"
             } ${
               // Solo en un monitor ancho cabe la nota en la misma fila.
