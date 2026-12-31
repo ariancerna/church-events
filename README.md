@@ -266,7 +266,7 @@ scoreboard just shows the total.
 | Layer | What's used |
 |---|---|
 | Framework | Next.js 15 (App Router) + TypeScript |
-| Database | PostgreSQL 16 |
+| Database | PostgreSQL 16+ (Supabase in production) |
 | ORM | Prisma 6 |
 | Auth | Auth.js / NextAuth v5, Credentials Provider, bcrypt (12 rounds) |
 | Styling | TailwindCSS 4 |
@@ -274,12 +274,12 @@ scoreboard just shows the total.
 | Charts | Recharts, downloaded only when a chart is about to be seen |
 | QR codes | `qrcode` (generate) + `html5-qrcode` (scan with the camera) |
 | Excel | `exceljs` |
-| Photos | Local disk or any S3-compatible bucket (`@aws-sdk/client-s3`) |
+| Photos | Local disk, or a private S3-compatible bucket: Supabase Storage (`@aws-sdk/client-s3`) |
 | Image processing | `sharp` (gallery thumbnails) |
 | Installable | PWA: web manifest + service worker (no libraries) |
 | Theme | next-themes (Light / Dark / System) |
 | Tests | Vitest (`npm test`) — no database or browser required. `npm run test:db` adds the ones that need PostgreSQL |
-| Deployment | Vercel + Supabase, in progress (see [Deployment](#deployment)) |
+| Deployment | Vercel + Supabase (see [Deployment](#deployment)) |
 
 **Mobile:** *mobile-first* design — a bottom bar within thumb's reach (a side
 menu on a computer), lists that open in place instead of wide tables, 44px
@@ -306,7 +306,7 @@ stop typing, with a *Saving… / Saved* indicator.
 
 ## Running it locally
 
-You need **Node 20+** and a **PostgreSQL 16+ database used only for
+You need **Node 20.9+** and a **PostgreSQL 16+ database used only for
 development** — installed on your computer, or a separate free Supabase project.
 Never point your local copy at the production database.
 
@@ -316,8 +316,8 @@ npm install
 
 # 2. Environment variables
 cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
-#    then edit .env: put your development DATABASE_URL, and generate an
-#    AUTH_SECRET with `openssl rand -base64 32`
+#    then edit .env: put your development database in DATABASE_URL and
+#    DIRECT_URL, and generate an AUTH_SECRET with `openssl rand -base64 32`
 
 # 3. Create the tables
 npm run db:migrate
@@ -384,6 +384,7 @@ so there is no excuse not to run it before deploying.
 | [`tests/save-queue.test.ts`](tests/save-queue.test.ts) | That autosave never loses an amount, never lets an old one overwrite a newer one, and never fails silently |
 | [`tests/members-state.test.ts`](tests/members-state.test.ts) | That a late response can't undo a newer one, and that an empty amount box is not a zero |
 | [`tests/storage.test.ts`](tests/storage.test.ts) | That an executable renamed to `.jpg` is rejected, that a file path can't escape the uploads folder, and that thumbnails really do shrink |
+| [`tests/storage-s3.test.ts`](tests/storage-s3.test.ts) | The bucket, with the real SDK against a fake S3 service: what Supabase requires of each request, signed links, and that a direct upload can't smuggle in a non-image, an oversized file or somebody else's photo |
 
 The session and Prisma are simulated with `vi.mock`, which is why no database is
 needed. If you add a permission rule, add its case to `guards.test.ts`: that file
@@ -396,7 +397,9 @@ TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:5432/iglesia_test" npm run te
 ```
 
 These run the real queries and API routes against PostgreSQL: totals, the payment
-log (including simultaneous edits and cascading deletes), check-in and polls.
+log (including simultaneous edits and cascading deletes), check-in, polls, the
+request limiter under simultaneous attempts, and that no table is readable
+through the Supabase Data API.
 **They delete everything in that database**, so they refuse to start unless it is
 local and its name ends in `_test`. `DATABASE_URL` is ignored on purpose.
 
@@ -404,16 +407,38 @@ local and its name ends in `_test`. `DATABASE_URL` is ignored on purpose.
 
 ## Where photos are stored
 
-The app supports **two modes** and picks one based on `.env` alone:
+On **disk** while developing and in a **private bucket** in production. The app
+picks one based on the environment variables alone, and each photo remembers
+where it was stored.
+
+### On the way up
+
+A phone photo weighs 3 to 12 MB and Vercel rejects requests over 4.5 MB, so
+[`lib/photo-upload.ts`](lib/photo-upload.ts) shrinks it **in the browser** first:
+JPG, 2560px on its long side, usually 1–2 MB. It also saves mobile data, and
+redrawing the photo drops what the camera embeds in it, including the exact place
+it was taken.
+
+Some files can't be shrunk because the browser can't open them — mostly HEIC
+outside Safari. If they are too big for a request they go **straight to the
+bucket** with a signed, single-file permit that lasts 15 minutes. They land in
+`pendientes/`, which is never shown to anyone; the server then downloads the
+file, checks it like any other, stores it in its place and deletes the pending
+copy. Abandoned uploads are cleared after a day.
+
+Limit: **10 MB per photo** once shrunk, formats JPG, PNG, WEBP, GIF and HEIC. If
+you raise it, change `MAX_PHOTO_BYTES` in both
+[`lib/storage.ts`](lib/storage.ts) and
+[`lib/photo-upload.ts`](lib/photo-upload.ts), and the limit of the bucket.
 
 ### Thumbnails
 
-Each upload is stored twice: the original, and a **480px WEBP thumbnail** (~50 KB)
+Each upload is stored twice: the photo, and a **480px WEBP thumbnail** (~50 KB)
 generated with sharp. The gallery grid loads thumbnails; the original is only
 downloaded when someone taps a photo to enlarge it.
 
-This matters more than it sounds. A camp gallery with 150 photos at 3 MB each
-costs a parent opening the link on mobile data around **450 MB**; with
+This matters more than it sounds. A camp gallery with 150 photos at 2 MB each
+would cost a parent opening the link on mobile data around **300 MB**; with
 thumbnails it's under 10 MB.
 
 Two details worth knowing:
@@ -421,51 +446,92 @@ Two details worth knowing:
 - **Photos uploaded before this existed** have no thumbnail. The first request
   for one generates it, saves it and serves it, so the galleries repair
   themselves as people browse. Nothing to run by hand.
-- **HEIC (iPhone photos)** can't be resized by the prebuilt sharp binaries, so
-  those keep showing the original. They upload and display fine.
+- **HEIC (iPhone and some Samsung photos)** can't be resized by the prebuilt
+  sharp binaries, so those have no thumbnail. Only Safari can display them: other
+  browsers show an icon and offer the download. It's uncommon, because iPhones
+  convert to JPG when choosing a photo for a website.
 
 Thumbnails are deleted along with their photo. The size lives in `THUMB_WIDTH`
 in [`lib/storage.ts`](lib/storage.ts).
 
-### Disk mode (default)
+### The bucket
 
-Nothing to configure. Photos go to `UPLOADS_DIR`. Meant for development: a
-serverless host has no persistent disk, so production needs a bucket.
-
-### Bucket mode (Cloudflare R2 or Backblaze B2)
-
-Fill in **all four** variables and restart. If any is missing, it keeps using
-disk.
-
-```ini
-# Cloudflare R2
-S3_ENDPOINT=https://<ACCOUNT-ID>.r2.cloudflarestorage.com
-S3_BUCKET=church-photos
-S3_ACCESS_KEY_ID=...
-S3_SECRET_ACCESS_KEY=...
-S3_REGION=auto
-
-# Backblaze B2
-# S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
-# S3_REGION=us-west-004
-```
-
-Each photo remembers where it was stored, so **switching modes keeps old photos
-viewable**. The bucket doesn't need to be public: the app generates signed
-temporary links (1 hour).
-
-Limit: **10 MB per photo**, formats JPG, PNG, WEBP, GIF and HEIC (iPhone). If
-you raise the limit, change it in `MAX_PHOTO_BYTES`
-([`lib/storage.ts`](lib/storage.ts)) **and** in `MAX_BYTES`
-([`components/photo-uploader.tsx`](components/photo-uploader.tsx)).
+Any S3-compatible service works; production uses **Supabase Storage** through its
+S3 endpoint. The bucket must be **private**: `/api/fotos/[id]` redirects to a
+signed link that expires in 2 hours. The redirect is cached for 30 minutes, so a
+busy gallery doesn't sign the same photo over and over, and deleting a photo
+breaks its links at once.
 
 ---
 
 ## Deployment
 
-The app is moving to **Vercel** (app) and **Supabase** (PostgreSQL and photo
-storage). It is not deployed anywhere right now, and the step-by-step guide will
-be written together with that migration.
+The app runs on **Vercel** and the database and photos live in **Supabase**, both
+in São Paulo (`gru1` and `sa-east-1`), the closest region to Peru. The two free
+plans are enough for a church.
+
+Supabase is used **only as PostgreSQL and file storage**. Sessions are still
+Auth.js and every query goes through Prisma; Supabase Auth and its Data API are
+not used.
+
+### 1. Supabase
+
+1. Create a project in the **South America (São Paulo)** region. Generate a
+   database password with letters and numbers only: symbols have to be escaped
+   inside the connection strings.
+2. **Turn the Data API off** (Integrations → Data API). The migrations already
+   block it — see [Security notes](#security-notes) — so this is a second lock.
+3. In **Storage**, create a bucket named `fotos`: **private**, 10 MB per file,
+   allowed types `image/*`.
+4. In **Storage → S3**, enable the S3 connection and create an access key. Copy
+   the endpoint and the region.
+5. From the **Connect** button copy two addresses: *Transaction pooler* (port
+   6543) and *Session pooler* (port 5432).
+
+### 2. Vercel
+
+Import the repository and add these in **Settings → Environment Variables**,
+ticking **Production only**: previews of other branches must not reach the real
+data. A deploy without them fails and names the ones missing; add them and deploy
+again.
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | The *Transaction pooler* address, adding `?pgbouncer=true&connection_limit=5` at the end |
+| `DIRECT_URL` | The *Session pooler* address, as is. Only migrations use it |
+| `AUTH_SECRET` | A new one: `openssl rand -base64 32` |
+| `S3_ENDPOINT` | `https://<ref>.storage.supabase.co/storage/v1/s3` |
+| `S3_REGION` | `sa-east-1` |
+| `S3_BUCKET` | `fotos` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The access key from step 1.4 |
+| `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` | The first admin. Delete the password from Vercel after signing in and changing it |
+
+`AUTH_URL`, `AUTH_TRUST_HOST` and `UPLOADS_DIR` are for local use: leave them out.
+
+[`vercel.json`](vercel.json) sets the region and
+[`scripts/vercel-build.mjs`](scripts/vercel-build.mjs) does the rest: it checks
+that no variable is missing, compiles, applies the pending migrations and creates
+the first admin. If any step fails, the version already online stays up. From
+then on, **every push to `main` deploys by itself**.
+
+### 3. Domain
+
+In Cloudflare, point the subdomain to Vercel as **DNS only** (gray cloud). With
+the orange cloud Vercel would see Cloudflare's address instead of each visitor's,
+and everybody would share the same login attempts.
+
+### Good to know
+
+- **Never run `prisma db push` or `prisma migrate reset` against production.** The
+  first one creates tables without going through the migrations, which are what
+  close them to the Data API; the second one deletes everything.
+- **A new table needs `ALTER TABLE "..." ENABLE ROW LEVEL SECURITY`** in its
+  migration. `npm run test:db` fails if it's missing.
+- **The free Supabase plan pauses a project after about a week without
+  activity.** The data is kept and it is resumed from the dashboard, but until
+  then the app doesn't work.
+- `pgbouncer=true` is not optional: without it, queries fail at random with
+  `prepared statement already exists`.
 
 The previous Docker and Windows Server setups were removed. They remain in the
 git history if they are ever needed.
@@ -558,13 +624,15 @@ lib/
   guards.ts                 Permission checks in the APIs
   page-guards.ts            Permission checks in pages
   storage.ts                Photos: disk or S3, thumbnails, real image validation
+  photo-upload.ts           Shrinks photos in the browser before uploading them
+  gallery.ts                What both ways of uploading a photo share
   payment-log.ts            Writes the audit trail for every money change
   member-totals.ts          Group totals, added up by PostgreSQL
   save-queue.ts             Autosave queue: one request at a time per payment
   event-date.ts             Event days and countdown, free of time zone slips
   duplicates.ts             Name normalization and repeat-member detection
   tokens.ts                 Random tokens for the public links
-  rate-limit.ts             Abuse throttling on public pages
+  rate-limit.ts             Request limits, counted in PostgreSQL
   export.ts                 Excel generation
 tests/                      Test suite (npm test) — see above
   db/                       The ones that need PostgreSQL (npm run test:db)
@@ -576,6 +644,8 @@ prisma/
   schema.prisma             Data model
   migrations/               Migrations (the 2nd backfills tokens without data loss)
   seed.mjs                  Initial admin creation
+scripts/
+  vercel-build.mjs          What Vercel runs on every deploy
 ```
 
 ---
@@ -624,11 +694,20 @@ prisma/
 - **Photo uploads:** the file is verified to actually be an image by inspecting
   its magic bytes, not the extension or content-type (both are trivially
   forged). 10 MB max, with per-IP upload throttling.
-- **Rate limits key off `X-Real-IP`**, which the proxy in front of the app must
-  overwrite, never off the first entry of `X-Forwarded-For`, which the caller controls and can rotate to
-  get a fresh counter every request. The limits themselves are deliberately
+- **Rate limits are counted in PostgreSQL** ([`lib/rate-limit.ts`](lib/rate-limit.ts)),
+  in a single atomic statement, because on Vercel several copies of the app run at
+  once and each would keep its own count in memory. What is stored is a one-way
+  digest: neither IPs nor what people type in the username box can be read back.
+- **They key off `X-Real-IP`**, which Vercel overwrites, never off the first entry
+  of `X-Forwarded-For`, which elsewhere the caller controls and can rotate to get
+  a fresh counter every request. The limits themselves are deliberately
   generous: at a camp the whole congregation shares one NAT'd IP, so a tight
   per-IP cap locks out real people instead of stopping abuse.
+- **The Supabase Data API can't read anything.** It publishes the database on the
+  internet for anyone holding a project key. A migration enables Row Level
+  Security on every table with no policies and revokes the default permissions of
+  its roles, so it stays shut even if someone turns the Data API back on. Prisma
+  isn't affected because it connects as the owner of the tables.
 - **File paths** sanitized against `../` traversal when reading and writing
   photos.
 - **Money changes are logged** with the author, the amounts and the timestamp,
