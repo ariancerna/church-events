@@ -3,6 +3,9 @@
  *
  *   npm run db:seed
  *
+ * En Vercel lo corre el despliegue mientras exista SEED_ADMIN_PASSWORD (ver
+ * scripts/vercel-build.mjs).
+ *
  * Es idempotente: si el usuario ya existe solo actualiza su nombre y su rol,
  * nunca pisa la contraseña (así puedes correrlo en cada despliegue sin miedo).
  * Escrito en JavaScript puro a propósito, para que corra con `node` tal cual,
@@ -22,7 +25,7 @@ async function main() {
 
   if (!password || password.length < 8) {
     throw new Error(
-      "Falta SEED_ADMIN_PASSWORD en el archivo .env (mínimo 8 caracteres).",
+      "Falta SEED_ADMIN_PASSWORD o es muy corta (mínimo 8 caracteres).",
     );
   }
 
