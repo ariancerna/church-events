@@ -5,6 +5,8 @@ import {
   checkInSchema,
   eventCreateSchema,
   groupCreateSchema,
+  groupUpdateSchema,
+  eventUpdateSchema,
   manualVoteSchema,
   memberCreateSchema,
   memberUpdateSchema,
@@ -230,6 +232,29 @@ describe("eventos y grupos", () => {
   });
 });
 
+describe("al editar, lo que no se manda no se toca", () => {
+  // Las rutas guardan todo campo que no llegue como `undefined`. Si la validación
+  // rellenara los ausentes, cambiar un nombre pondría el pago en 0 o quitaría al
+  // líder. Con `toEqual` no basta: trata igual un campo ausente y uno `undefined`.
+  it.each([
+    ["integrante", memberUpdateSchema, { name: "Ana" }],
+    ["evento", eventUpdateSchema, { name: "Retiro" }],
+    ["grupo", groupUpdateSchema, { mission: "Cocina" }],
+    ["usuario", userUpdateSchema, { name: "Ana" }],
+  ])("%s", (_, schema, input) => {
+    expect(schema.parse(input)).toStrictEqual(input);
+    expect(schema.parse({})).toStrictEqual({});
+  });
+
+  it("vaciar un campo sí lo borra", () => {
+    expect(eventUpdateSchema.parse({ date: null, feeAmount: "" })).toStrictEqual({
+      date: null,
+      feeAmount: null,
+    });
+    expect(groupUpdateSchema.parse({ leaderId: "" })).toStrictEqual({ leaderId: null });
+  });
+});
+
 describe("lista de qué llevar", () => {
   it("quita renglones vacíos y repetidos sin importar mayúsculas", () => {
     const { packingList } = packingListSchema.parse({
@@ -308,5 +333,12 @@ describe("parseBody", () => {
       expect((error as HttpError).status).toBe(400);
       expect((error as HttpError).message).toContain("nombre");
     }
+  });
+
+  it("también en español cuando el esquema no trae un texto propio", () => {
+    expect(() => parseBody(memberCreateSchema, { groupId: "g1" })).toThrow(/se esperaba/);
+    expect(() =>
+      parseBody(memberCreateSchema, { groupId: "g1", name: "a".repeat(121) }),
+    ).toThrow(/120 caracteres/);
   });
 });
