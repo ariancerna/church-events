@@ -369,6 +369,9 @@ npm test
 No database, no browser, no server: the suite runs anywhere in about a second,
 so there is no excuse not to run it before deploying.
 
+If it complains that `@prisma/client did not initialize yet`, run
+`npx prisma generate` once: installing doesn't always do it.
+
 | File | What it protects |
 |---|---|
 | [`tests/guards.test.ts`](tests/guards.test.ts) | **The most important one.** That a leader can only ever reach their own group, even calling the API directly with someone else's id. Also that the pastor reads but doesn't write, and that only the admin opens the payment log |
@@ -402,6 +405,15 @@ request limiter under simultaneous attempts, and that no table is readable
 through the Supabase Data API.
 **They delete everything in that database**, so they refuse to start unless it is
 local and its name ends in `_test`. `DATABASE_URL` is ignored on purpose.
+
+### On GitHub
+
+[`pruebas.yml`](.github/workflows/pruebas.yml) runs the type checker, both test
+suites and the build on every branch you push, with a throwaway PostgreSQL of its
+own. It needs no secrets and never touches Supabase.
+
+**Merge a branch only when it's green.** Vercel publishes whatever reaches `main`,
+and although it compiles the code first, it doesn't run the tests.
 
 ---
 

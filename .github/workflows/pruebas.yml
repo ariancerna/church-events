@@ -1,0 +1,66 @@
+# Comprueba cada rama que se sube: tipos, pruebas y compilación.
+#
+# Vercel publica solo lo que llega a `main` y compila, pero no corre las pruebas.
+# Por eso conviene integrar una rama únicamente cuando esto sale en verde.
+name: Pruebas
+
+# Solo `push`, que también cubre los pull requests hechos desde este repositorio.
+# Los que vengan de una copia ajena no corren nada aquí.
+on: push
+
+permissions:
+  contents: read
+
+# Si se sube otro cambio a la misma rama, el anterior ya no interesa.
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: ${{ matrix.nombre }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      # Que un fallo no esconda los demás.
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: Tipos y pruebas
+            comando: npm run typecheck && npm test
+          - nombre: Pruebas con base de datos
+            comando: npm run test:db
+          - nombre: Compilación
+            comando: npm run build
+
+    # Una base vacía que solo existe mientras dura la tarea. Su clave no protege
+    # nada; no tiene relación con la de Supabase.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: pruebas
+          POSTGRES_DB: iglesia_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d iglesia_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:pruebas@127.0.0.1:5432/iglesia_test
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Al instalar no siempre se genera, y sin él fallan los tipos y las pruebas.
+      - run: npx prisma generate
+      - run: ${{ matrix.comando }}
