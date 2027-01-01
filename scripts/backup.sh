@@ -4,6 +4,10 @@
 #
 #   BACKUP_DATABASE_URL=... BACKUP_PUBLIC_KEY=age1... scripts/backup.sh carpeta
 #
+# Con --revisar en vez de la carpeta solo comprueba esas dos variables. Es lo
+# primero que hace la tarea: si algo está mal escrito, se dice qué es antes de
+# intentar conectar.
+#
 # El repositorio es público: cualquiera con cuenta de GitHub puede leer el
 # registro de esta tarea y descargar lo que guarda. Por eso:
 #
@@ -21,7 +25,7 @@ fail() {
   exit 1
 }
 
-out_dir="${1:?Falta la carpeta de salida}"
+out_dir="${1:?Falta la carpeta de salida, o --revisar}"
 url="${BACKUP_DATABASE_URL:-}"
 key="${BACKUP_PUBLIC_KEY:-}"
 
@@ -54,6 +58,8 @@ esac
 # las dos; si está cortada o mal copiada, lo nota age al cifrar.
 [[ "$key" =~ ^age1[a-z0-9]{58,}$ ]] ||
   fail "BACKUP_PUBLIC_KEY no es una clave pública de age (empieza por age1)."
+
+[ "$out_dir" != "--revisar" ] || exit 0
 
 # La contraseña y los datos viajan por internet.
 export PGSSLMODE="${PGSSLMODE:-require}"

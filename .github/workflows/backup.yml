@@ -37,19 +37,18 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Revisar la configuración
+        run: bash scripts/backup.sh --revisar
+
       # pg_dump se niega a copiar un servidor más nuevo que él. Se instala el de la
       # misma versión que la base, así que si Supabase la actualiza, esto la sigue.
       - name: Instalar age y el cliente de PostgreSQL
         run: |
           set -euo pipefail
-          if [ -z "$BACKUP_DATABASE_URL" ]; then
-            echo "::error title=No hay respaldo::Falta el secreto BACKUP_DATABASE_URL en GitHub."
-            exit 1
-          fi
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common postgresql-client > /dev/null
           version="$(psql "$BACKUP_DATABASE_URL" -XAtc 'SHOW server_version_num' 2> /dev/null)" || {
-            echo "::error title=No hay respaldo::No se pudo conectar con la base. ¿Está pausado el proyecto en Supabase? Si no, revisa BACKUP_DATABASE_URL."
+            echo "::error title=No hay respaldo::No se pudo conectar con la base. ¿Está pausado el proyecto en Supabase? Si no, revisa el servidor, el usuario y la contraseña de BACKUP_DATABASE_URL."
             exit 1
           }
           major="$((version / 10000))"
