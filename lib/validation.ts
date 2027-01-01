@@ -1,5 +1,10 @@
 import { z } from "zod";
+import { es } from "zod/locales";
+
 import { HttpError } from "@/lib/http";
+
+// Los errores que aquí no llevan texto propio salen de Zod, y por defecto en inglés.
+z.config(es());
 
 /** Texto opcional: "" y espacios en blanco se guardan como null. */
 const optionalText = (max: number) =>
@@ -194,7 +199,7 @@ const optionalEmail = z
   .string()
   .max(160, "Máximo 160 caracteres.")
   .transform((v) => v.trim().toLowerCase())
-  .refine((v) => v === "" || z.string().email().safeParse(v).success, {
+  .refine((v) => v === "" || z.email().safeParse(v).success, {
     message: "Escribe un correo válido, por ejemplo maria@gmail.com.",
   })
   .transform((v) => (v === "" ? null : v))
@@ -258,7 +263,7 @@ export const passwordResetResolveSchema = z.object({
 });
 
 /** Parsea el body JSON de una petición y lanza HttpError 400 si no valida. */
-export function parseBody<T extends z.ZodTypeAny>(
+export function parseBody<T extends z.ZodType>(
   schema: T,
   body: unknown,
 ): z.infer<T> {
