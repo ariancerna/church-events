@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api-client";
 import type { PollResults } from "@/lib/data";
@@ -22,8 +22,9 @@ const CLOSED_MS = 30_000;
  *  - **Encuesta cerrada.** Los resultados están congelados. No se para del todo
  *    porque el pastor puede reabrirla, pero pasa a mirar cada 30 s.
  *
- * Importa porque son cientos de móviles a la vez contra una sola base: cada petición
- * son tres consultas, y antes cada teléfono pedía 10 por minuto para siempre.
+ * Importa porque son cientos de móviles a la vez contra una sola base. Además, lo
+ * que llega puede tener un par de segundos: Vercel reparte la misma respuesta entre
+ * todos (ver `app/api/votar/[votingCode]/route.ts`).
  */
 export function useLiveResults(
   votingCode: string,
@@ -35,14 +36,33 @@ export function useLiveResults(
   { activeMs = ACTIVE_MS }: { activeMs?: number } = {},
 ) {
   const [results, setResults] = useState<PollResults>(initial);
+  // Cuántas veces ha votado esta pantalla: al cambiar, la espera empieza de nuevo.
+  const [confirmed, setConfirmed] = useState(0);
+  const confirmedRef = useRef(0);
 
   const refresh = useCallback(async () => {
+    const before = confirmedRef.current;
     try {
-      setResults(await api<PollResults>(`/api/votar/${votingCode}`));
+      const next = await api<PollResults>(`/api/votar/${votingCode}`);
+      // Se pidió antes de votar y llegó después: no trae el voto.
+      if (before === confirmedRef.current) setResults(next);
     } catch {
       // Un fallo de red puntual no debe romper la página: se reintenta solo.
     }
   }, [votingCode]);
+
+  /**
+   * Pone el marcador que devolvió el servidor al votar, que ya cuenta ese voto.
+   *
+   * La siguiente consulta espera su turno completo. Si cayera justo después,
+   * podría recibir la copia de hace un segundo y el voto recién hecho
+   * desaparecería de la pantalla hasta la próxima.
+   */
+  const confirmResults = useCallback((fresh: PollResults) => {
+    confirmedRef.current += 1;
+    setConfirmed(confirmedRef.current);
+    setResults(fresh);
+  }, []);
 
   const everyMs = results.isActive ? activeMs : CLOSED_MS;
 
@@ -72,7 +92,7 @@ export function useLiveResults(
       stop();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [refresh, everyMs]);
+  }, [refresh, everyMs, confirmed]);
 
-  return { results, setResults, refresh };
+  return { results, confirmResults };
 }

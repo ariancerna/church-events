@@ -19,6 +19,7 @@ vi.mock("@/auth", () => ({
 const pollsRoute = await import("@/app/api/polls/route");
 const pollRoute = await import("@/app/api/polls/[id]/route");
 const votesRoute = await import("@/app/api/polls/[id]/manual-votes/route");
+const publicRoute = await import("@/app/api/votar/[votingCode]/route");
 
 const request = (body: unknown) =>
   new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
@@ -59,6 +60,34 @@ describe("respuesta de las encuestas", () => {
     ).json();
     expect(opened.poll).toMatchObject({ isActive: true, question: "¿Quién ganará?", totalVotes: 2 });
     expect((await getEventPolls(eventId)).find((p) => p.id === id)).toEqual(opened.poll);
+  });
+
+  it("el marcador público se comparte unos segundos; los votos y los errores, no", async () => {
+    await prisma.poll.create({
+      data: { eventId, question: "¿Quién gana?", votingCode: "abierta", isActive: true },
+    });
+    const code = (votingCode: string) => ({ params: Promise.resolve({ votingCode }) });
+
+    const voted = await publicRoute.POST(
+      request({ groupId, voterToken: "navegador-de-ana" }),
+      code("abierta"),
+    );
+    expect(voted.headers.get("cache-control")).toBeNull();
+    const afterVoting = await voted.json();
+    expect(afterVoting).toMatchObject({ totalVotes: 1, myGroupId: groupId });
+
+    const board = await publicRoute.GET(request({}), code("abierta"));
+    expect(board.headers.get("cache-control")).toBe("public, max-age=0, s-maxage=2");
+    // Lo comparte todo el mundo: no puede llevar nada de quien votó.
+    const shared = await board.json();
+    expect(Object.keys(shared).sort()).toEqual(
+      ["eventName", "isActive", "options", "question", "totalVotes"],
+    );
+    expect(shared.options).toEqual(afterVoting.options);
+
+    const missing = await publicRoute.GET(request({}), code("no-existe"));
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBeNull();
   });
 
   it("un líder no puede crear ni tocar encuestas", async () => {

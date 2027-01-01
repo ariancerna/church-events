@@ -11,13 +11,32 @@ type Params = { params: Promise<{ votingCode: string }> };
  * nunca datos de pagos, integrantes ni de otros eventos.
  */
 
+/**
+ * Cuánto reutiliza Vercel el marcador antes de volver a calcularlo.
+ *
+ * Con la encuesta abierta, cada celular lo pide cada pocos segundos y a todos les
+ * toca lo mismo. Con 300 personas son unas 50 peticiones por segundo; así casi
+ * todas las contesta la red de Vercel sin despertar a la app ni a la base.
+ *
+ * Tiene que ser menos de lo que espera `useLiveResults` después de votar.
+ */
+const SHARED_SECONDS = 2;
+
 export async function GET(_request: Request, { params }: Params) {
-  return handleApi(async () => {
+  const response = await handleApi(async () => {
     const { votingCode } = await params;
     const results = await getPollResults(votingCode);
     if (!results) throw new HttpError(404, "Esta encuesta no existe.");
     return results;
   });
+  // `max-age=0`: lo guarda Vercel, no el celular. Los errores no se guardan.
+  if (response.ok) {
+    response.headers.set(
+      "Cache-Control",
+      `public, max-age=0, s-maxage=${SHARED_SECONDS}`,
+    );
+  }
+  return response;
 }
 
 export async function POST(request: Request, { params }: Params) {

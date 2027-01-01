@@ -214,8 +214,11 @@ export type PollResults = {
 /**
  * Marcador público de una encuesta. Lo usan la página `/votar/[votingCode]` y
  * su endpoint. Devuelve null si el código no existe.
+ *
+ * Va con `cache` porque la página lo pide dos veces, para el título y para el
+ * marcador. Al anunciar la encuesta la abre todo el mundo a la vez.
  */
-export async function getPollResults(
+export const getPollResults = cache(async function getPollResults(
   votingCode: string,
 ): Promise<PollResults | null> {
   const poll = await prisma.poll.findUnique({
@@ -230,21 +233,22 @@ export async function getPollResults(
   });
   if (!poll) return null;
 
-  // Las opciones salen SIEMPRE de la base: si el admin agrega o quita un grupo
-  // del evento, la encuesta se actualiza sola. Y solo de ESE evento, nunca se
-  // mezclan grupos de otros eventos aunque haya varios abiertos a la vez.
-  const groups = await prisma.group.findMany({
-    where: { eventId: poll.eventId },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, name: true },
-  });
-
-  // Los votos se cuentan por encuesta: cada marcador es independiente.
-  const tally = await prisma.vote.groupBy({
-    by: ["groupId"],
-    where: { pollId: poll.id },
-    _count: { _all: true },
-  });
+  const [groups, tally] = await Promise.all([
+    // Las opciones salen SIEMPRE de la base: si el admin agrega o quita un grupo
+    // del evento, la encuesta se actualiza sola. Y solo de ESE evento, nunca se
+    // mezclan grupos de otros eventos aunque haya varios abiertos a la vez.
+    prisma.group.findMany({
+      where: { eventId: poll.eventId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true },
+    }),
+    // Los votos se cuentan por encuesta: cada marcador es independiente.
+    prisma.vote.groupBy({
+      by: ["groupId"],
+      where: { pollId: poll.id },
+      _count: { _all: true },
+    }),
+  ]);
   const votesByGroup = new Map(tally.map((t) => [t.groupId, t._count._all]));
 
   const counts = groups.map((g) => ({
@@ -264,7 +268,7 @@ export async function getPollResults(
       percent: totalVotes ? Math.round((c.votes / totalVotes) * 100) : 0,
     })),
   };
-}
+});
 
 // --- Grupos -----------------------------------------------------------------
 

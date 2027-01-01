@@ -15,7 +15,7 @@ export function VotingBoard({
   votingCode: string;
   initial: PollResults;
 }) {
-  const { results, setResults } = useLiveResults(votingCode, initial);
+  const { results, confirmResults } = useLiveResults(votingCode, initial);
   const [myGroupId, setMyGroupId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [voterName, setVoterName] = useState("");
@@ -59,7 +59,7 @@ export function VotingBoard({
           },
         },
       );
-      setResults(data);
+      confirmResults(data);
       setMyGroupId(data.myGroupId);
       localStorage.setItem(`iglesia-voto-${votingCode}`, data.myGroupId);
     } catch (e) {
