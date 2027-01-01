@@ -72,9 +72,10 @@ need a solid one).
 8. [Tests](#tests)
 9. [Where photos are stored](#where-photos-are-stored)
 10. [Deployment](#deployment)
-11. [Day-to-day tasks](#day-to-day-tasks)
-12. [Project structure](#project-structure)
-13. [Security notes](#security-notes)
+11. [Backups](#backups)
+12. [Day-to-day tasks](#day-to-day-tasks)
+13. [Project structure](#project-structure)
+14. [Security notes](#security-notes)
 
 ---
 
@@ -538,6 +539,104 @@ git history if they are ever needed.
 
 ---
 
+## Backups
+
+[`backup.yml`](.github/workflows/backup.yml) copies the database every two days,
+at 3:17 a.m. Peru time, and whenever you press **Run workflow** in the *Actions*
+tab. [`scripts/backup.sh`](scripts/backup.sh) dumps it, checks that the copy can be
+read and isn't empty, **encrypts it** with [age](https://age-encryption.org) and
+only then hands it to GitHub, which keeps it for 30 days under that run
+(*Artifacts → respaldo-cifrado*).
+
+This repository is public, so anyone with a GitHub account can download those
+files. They are useless without the private key, which only you have:
+
+- **GitHub only gets the public key.** It encrypts and can't decrypt.
+- **If you lose the private key, no backup can be opened.** Keep it in two places
+  outside this computer, such as a password manager and a USB stick.
+
+If anything goes wrong the run turns red, says why and GitHub emails you.
+
+### Setting it up
+
+Do this once, after the first deploy.
+
+**1. A read-only database user.** If its password ever leaked, it couldn't change
+or delete anything. In Supabase, *SQL Editor*, with a new password of letters and
+numbers only (delete the snippet afterwards, it has the password in it):
+
+```sql
+create role respaldo login bypassrls password 'NEW-PASSWORD';
+grant usage on schema public to respaldo;
+grant select on all tables in schema public to respaldo;
+grant select on all sequences in schema public to respaldo;
+alter default privileges in schema public grant select on tables to respaldo;
+alter default privileges in schema public grant select on sequences to respaldo;
+```
+
+`bypassrls` is needed because Row Level Security hides every row from anyone who
+isn't the owner. The last two lines cover tables created later.
+
+**2. The key pair**, on your computer:
+
+```powershell
+winget install FiloSottile.age
+age-keygen -o clave-respaldo.txt
+age-keygen -y clave-respaldo.txt
+```
+
+The file is the **private** key: store it safely, never in this folder or on
+GitHub. The last command prints the public one, a very long line that starts with
+`age1`.
+
+**3. In GitHub**, *Settings → Secrets and variables → Actions*:
+
+| Name | Tab | Value |
+|---|---|---|
+| `BACKUP_DATABASE_URL` | **Secrets** | The *Session pooler* address (port 5432) with the new user: `postgresql://respaldo.<ref>:NEW-PASSWORD@<host>.pooler.supabase.com:5432/postgres` |
+| `BACKUP_PUBLIC_KEY` | **Variables** | The public key |
+
+The *Direct connection* address doesn't work: it is IPv6 only and GitHub can't
+reach it.
+
+**4. Try it**: *Actions → Respaldo de la base → Run workflow*. Then do a restore
+into a spare project. A backup nobody has ever restored is only a hope.
+
+### Restoring
+
+Always into a **new, empty** Supabase project, never on top of the one in use. You
+need age and the PostgreSQL 17 *Command Line Tools* (or newer, if Supabase was on a
+newer version). In PowerShell, from this folder, with the *Session pooler* address
+of the new project:
+
+```powershell
+$db = 'postgresql://postgres.<ref>:PASSWORD@<host>.pooler.supabase.com:5432/postgres'
+
+age --decrypt -i clave-respaldo.txt -o base.dump respaldo-2027-01-01-0817.dump.age
+pg_restore --schema=public --no-owner --no-privileges --exit-on-error --single-transaction --dbname=$db base.dump
+psql $db -v ON_ERROR_STOP=1 -f prisma/migrations/20261231121000_cerrar_la_data_api/migration.sql
+```
+
+The restore is all or nothing: if it fails, the project stays empty. **Don't skip
+the last command**: a new project gives its public roles permissions on every table,
+and that migration takes them away.
+
+Then put the new addresses in Vercel, deploy again, repeat step 1 above in the new
+project and update the GitHub secret. **Delete `base.dump`**: it is the whole
+database, unencrypted.
+
+### What it doesn't do
+
+- **Photos aren't included**, only the database.
+- **GitHub turns scheduled workflows off after 60 days without activity in the
+  repository.** It emails you, and the *Actions* tab has a button to turn it on
+  again. Look there every now and then.
+- **It doesn't guarantee that Supabase won't pause the project.** Connecting every
+  two days counts as some activity, but Supabase decides. If it is paused, the
+  backup fails and you get the email.
+
+---
+
 ## Day-to-day tasks
 
 ### Changing your own details
@@ -646,6 +745,9 @@ prisma/
   seed.mjs                  Initial admin creation
 scripts/
   vercel-build.mjs          What Vercel runs on every deploy
+  backup.sh                 Dumps, checks and encrypts the database
+.github/workflows/
+  backup.yml                Runs backup.sh every two days
 ```
 
 ---
